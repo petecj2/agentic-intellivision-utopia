@@ -23,7 +23,7 @@ def usage(inp=900, out=400, write=0, read=4500):
 
 def reply(plan, stop="end_turn"):
     text = plan if isinstance(plan, str) else json.dumps(plan)
-    return SimpleNamespace(stop_reason=stop, usage=usage(),
+    return SimpleNamespace(stop_reason=stop, usage=usage(), _request_id="req_test123",
                            content=[SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text)])
 
 
@@ -75,6 +75,7 @@ def test_the_plan_is_carried_out_in_order_then_rebels():
     note = a.notes[-1]
     assert note["reason"] == "x" and note["executed"] == ["housing", "crops", "rebels"]
     assert note["cost"] == pytest.approx(call_cost(usage()))
+    assert note["request_id"] == "req_test123"
 
 
 def test_fishing_takes_the_boat_out():

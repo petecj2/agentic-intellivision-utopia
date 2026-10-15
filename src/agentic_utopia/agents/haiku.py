@@ -77,7 +77,7 @@ def round_message(obs: Observation, suggestion: tuple[str, ...], predicted_total
            "; score and census hidden") + ".",
         f"Their island: {their_island}. Fishing boat: {'yes' if their_boat else 'no'}.",
         "",
-        f"PLANNER'S SUGGESTION for this round: buy {list(suggestion) or 'nothing (save)'}; "
+        f"CODE PLANNER'S SUGGESTION for this round: buy {list(suggestion) or 'nothing (save)'}; "
         f"predicted final total if you follow its plan: {predicted_total:,}.",
     ]
     if history:
@@ -150,9 +150,12 @@ class HaikuStrategist(Agent):
                 output_config={"effort": self.EFFORT, "format": {"type": "json_schema", "schema": PLAN_SCHEMA}},
             )
         except Exception as exc:  # network, rate limit, auth...: this round falls back
-            note.update(fallback=f"{type(exc).__name__}: {exc}", latency=time.monotonic() - t0)
+            note.update(fallback=f"{type(exc).__name__}: {exc}", latency=time.monotonic() - t0,
+                        request_id=getattr(getattr(exc, "response", None), "headers", {}).get("request-id"))
             return note
         note["latency"] = round(time.monotonic() - t0, 2)
+        # Anthropic's request ID: traces this decision to one API request (console logs, support).
+        note["request_id"] = getattr(response, "_request_id", None)
         u = response.usage
         note["usage"] = {k: getattr(u, k, 0) or 0 for k in
                          ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}

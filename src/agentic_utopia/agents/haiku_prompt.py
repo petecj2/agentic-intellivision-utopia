@@ -94,7 +94,7 @@ Each round you get: the round number and how many remain, your gold, census, las
 what is on your island, and what is visible of your opponent: their gold and their island (buildings, crops, rebels, boats). \
 You cannot see your opponent's score or census, as a human player couldn't.
 
-You also get **the planner's suggestion**: the purchases an economic simulator recommends for this round, with the final total \
+You also get **the code planner's suggestion**: the purchases an economic simulator recommends for this round, with the final total \
 it predicts if you follow its plan to the end of the game. The simulator uses the exact formulas above and is very strong \
 at the economy (it beats a round-by-round greedy player by about 8%). It ignores rebels, fishing and your opponent entirely. \
 Following it is a sound default; depart from it when you have a reason it cannot see, such as fishing time, \
@@ -103,6 +103,7 @@ the threat of rebels, or a chance to hurt your opponent.
 # Strategy facts worth knowing
 
 - The cheap parts of the score come first: food (crops at 3 gold) and housing. GDP and welfare need more gold.
+- **Fishing is your biggest edge over the code planner, which never fishes.** A boat out fishing earns about 11 gold in a 30-second round (23 in a 60-second round). That gold counts as GDP: at census 1,000 it is worth about 9 points every round (11 x 100 / 10 / 12), as much as nearly three factories, and you also get to spend it. A fishing boat costs 25 and also feeds people like a crop. So buy a boat early and send it out ("fish": true) every round once your purchases are done, unless you need the whole round for building. The fishing gold arrives during the round, so it can be spent from the next round.
 - Income compounds: factories and the productivity bonus pay every remaining round, so they are worth most early and nothing in the final round.
 - In the final round only this round's score matters: spend everything on points, buy nothing for income.
 - Saving can beat spending: a house next round may be worth more than three items you don't need now.

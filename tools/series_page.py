@@ -60,16 +60,29 @@ def agent_flows(names: list[str]) -> str:
     return "".join(out)
 
 
+#: Agents renamed since some runs were recorded.
+RENAMED = {"planner": "code-planner"}
+
+
+def canon(name: str | None) -> str | None:
+    return RENAMED.get(name, name)
+
+
 def main() -> None:
     series_dir, template, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     bo = json.loads((series_dir / "bestof.json").read_text())
+    bo["a"], bo["b"], bo["champion"] = canon(bo["a"]), canon(bo["b"]), canon(bo["champion"])
+    bo["wins"] = {canon(k): v for k, v in bo["wins"].items()}
+    for g in bo["games"]:
+        g["left"], g["right"], g["winner"] = canon(g["left"]), canon(g["right"]), canon(g["winner"])
+        g["series"] = {canon(k): v for k, v in g["series"].items()}
     games = []
     for g in bo["games"]:
         res = json.loads((Path(g["run_dir"]) / "result.json").read_text())
         plays = [{"frame": c["frame"], "side": c["side"], "what": c["what"], "status": c["status"],
                   "reason": c["reason"], "item": item_of(c["what"])}
                  for c in res["command_log"] if item_of(c["what"])]
-        planner_side = "L" if g["left"] == "planner" else "R" if g["right"] == "planner" else None
+        planner_side = "L" if g["left"] == "code-planner" else "R" if g["right"] == "code-planner" else None
         forecast = [{"round": n["round"], "forecast_final": n["forecast_final"], "buy": n["buy"]}
                     for n in res.get("agent_notes", {}).get(planner_side, [])] if planner_side else []
         games.append({

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run any built-in agent out of process, over the wire protocol.
 
-    uv run utopia-agent play --left "cmd:uv run python examples/builtin_agent.py planner" --right greedy
+    uv run utopia-agent play --left "cmd:uv run python examples/builtin_agent.py code-planner" --right greedy
 
 It rebuilds each Observation from the host's ``observe`` packet and asks the built-in
 agent, exactly as the host would in process. That makes it the protocol's check: in

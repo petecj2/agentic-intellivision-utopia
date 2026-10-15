@@ -358,8 +358,10 @@ def cmd_bestof(args: argparse.Namespace) -> int:
         return 2
     series_dir = new_run_dir(f"bestof{args.games}-{_label(args.a)}-vs-{_label(args.b)}")
     print(f"series dir   {series_dir}")
+    mode = ("realtime at 1x" if args.realtime else "lockstep, as fast as possible") + \
+           (f", all {args.games} games in parallel" if args.parallel else "")
     print(f"best of {args.games}  {args.a} vs {args.b}, {args.rounds} x {args.seconds}s, "
-          f"{args.a} left in game 1, islands alternate; headless, as fast as possible\n")
+          f"{args.a} left in game 1, islands alternate; headless, {mode}\n")
 
     def show(g):
         s = g["series"]
@@ -367,15 +369,34 @@ def cmd_bestof(args: argparse.Namespace) -> int:
               f"  -> {g['winner'] or 'draw'}   series {args.a} {s[args.a]} - {s[args.b]} {args.b}"
               + (f"  ERROR {g['error']}" if g["error"] else ""), flush=True)
 
+    def show_done(g):  # parallel games finish in any order: no running series score yet
+        print(f"  game {g['game']} done  {g['left']:>14} (L) {g['final']['L']:5d} - {g['final']['R']:<5d} (R) {g['right']:<14}"
+              f"  -> {g['winner'] or 'draw'}" + (f"   LLM ${g['llm_cost']:.4f}" if g.get("llm_cost") else "")
+              + (f"  ERROR {g['error']}" if g["error"] else ""), flush=True)
+
     try:
-        summary = run_best_of(args.a, args.b, games=args.games, rounds=args.rounds, seconds=args.seconds,
-                              first_seed=args.first_seed, seed_spacing=SEED_SPACING, series_dir=series_dir,
-                              on_game=show, view=args.view)
+        if args.parallel:
+            from .series import run_best_of_parallel
+
+            summary = run_best_of_parallel(args.a, args.b, games=args.games, rounds=args.rounds, seconds=args.seconds,
+                                           first_seed=args.first_seed, seed_spacing=SEED_SPACING,
+                                           series_dir=series_dir, realtime=args.realtime, view=args.view,
+                                           on_game=show_done)
+        elif args.realtime:
+            print("--realtime needs --parallel for now (sequential realtime series aren't wired up)", file=sys.stderr)
+            return 2
+        else:
+            summary = run_best_of(args.a, args.b, games=args.games, rounds=args.rounds, seconds=args.seconds,
+                                  first_seed=args.first_seed, seed_spacing=SEED_SPACING, series_dir=series_dir,
+                                  on_game=show, view=args.view)
     except (MameNotFound, RomNotFound, SessionError) as exc:
         print(exc, file=sys.stderr)
         return 1
     w = summary["wins"]
-    print(f"\n{summary['champion'] or 'no champion'} wins the series {max(w.values())}-{min(w.values())}")
+    print(f"\n{summary['champion'] or 'no champion'} wins the series {max(w.values())}-{min(w.values())}"
+          + (f" (decided after game {summary['decided_after_game']})" if summary.get("decided_after_game") else ""))
+    if summary.get("llm_cost"):
+        print(f"LLM cost     ${summary['llm_cost']:.4f}")
     print(f"data         {series_dir / 'bestof.json'}")
     return 0
 
@@ -499,6 +520,8 @@ def build_parser() -> argparse.ArgumentParser:
     bo.add_argument("--seconds", type=int, default=60)
     bo.add_argument("--first-seed", type=int, default=600)
     bo.add_argument("--view", default="player", choices=["player", "full"], help="what agents see")
+    bo.add_argument("--parallel", action="store_true", help="play every game at once (one process each)")
+    bo.add_argument("--realtime", action="store_true", help="1x realtime (with --parallel); default lockstep")
     bo.set_defaults(func=cmd_bestof)
     return parser
 

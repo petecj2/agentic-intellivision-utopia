@@ -2,7 +2,7 @@
 
 The policies that play Utopia: what each one does, how its decision loop works, and
 how they differ. The code is in [`src/agentic_utopia/agents/`](src/agentic_utopia/agents/);
-the steps that built them are in [PLAN.md](PLAN.md) §7.5–7.9.
+the steps that built them are in [PLAN.md](PLAN.md) §7.5–7.10.
 
 ```
 uv run utopia-agent agents                                # list them
@@ -10,10 +10,11 @@ uv run utopia-agent play --left greedy --right fisher     # one match, live wind
 uv run utopia-agent series greedy fisher --seeds 5        # both seats, several seeds
 ```
 
-Six agents, all code: five **baselines** (build step 6) and the **planner** (step
-8a), which looks ahead to the end of the game and is the comparison point the LLM
-strategists (step 8b, not built yet) will have to beat. Any of them, or an agent
-written in another language, can also play from another process (section 6).
+Seven agents: five code **baselines** (build step 6); the **code-planner** (step
+8a), which looks ahead to the end of the game and is the comparison point for the LLM
+strategists; and **haiku** (step 8b), the first LLM strategist, built on Claude Haiku
+5.5. Any of them, or an agent written in another language, can also play from
+another process (section 6).
 
 ---
 
@@ -252,7 +253,9 @@ flowchart TD
 - **Weakness:** it ignores the future (crops expiring, saving for a factory),
   ignores the opponent, and leaves its fishing boat in the harbour.
 
-### planner
+### code-planner
+
+(Called `planner` until step 8b; renamed so it reads clearly beside the LLM strategists.)
 
 **At each round start, buys the set of purchases that maximises its predicted
 total score for the rest of the game.**
@@ -295,21 +298,65 @@ flowchart TD
   income, treats the opponent as absent, and plans for average crop survival rather
   than the actual dice.
 
+### haiku
+
+**Once a round, Claude Haiku 5.5 decides the plan: what to buy, whether to send
+rebels, and whether to fish, with the code-planner's suggestion as advice.**
+
+```mermaid
+flowchart TD
+    A[Asked] --> B{First time asked<br/>this round?}
+    B -- yes --> C{"Steering a fishing boat<br/>from last round?"}
+    C -- yes --> AN[Anchor it first]
+    C -- no --> D
+    AN --> D["In the background: get the code-planner's<br/>suggestion, then ask Haiku for this round's plan"]
+    B -- no --> W
+    D --> W{Answer back?}
+    W -- "not yet (realtime)" --> N[Nothing: the clock keeps running]
+    W -- "failed or too slow" --> FB[Use the code-planner's suggestion]
+    W -- yes --> Q["Queue the plan: purchases in Haiku's order,<br/>then rebels, then fishing"]
+    FB --> Q
+    Q --> X{"Anything left,<br/>more than 3 s on the clock?"}
+    X -- yes --> Y["Do the next item: buy on the nearest free square,<br/>send rebels, or take the boat out and chase fish"]
+    X -- no --> N2[Nothing until next round]
+```
+
+- **What it's told:** a long rules prompt (cached; about 3,100 tokens) with the exact
+  formulas, what each purchase is worth, crops, fishing, rebellion and timing, plus a
+  short state summary each round: its own gold, census and scores, both islands, the
+  opponent's gold, its last few rounds, and the code-planner's suggestion with the
+  final total it predicts.
+- **What it sees:** the player's-eye view, not the opponent's score or census.
+- **What it answers:** JSON (structured output): an ordered `buy` list, `rebels`
+  (0–2), `fish` (true/false) and a one-line `reason` shown in the logs.
+- **Its edge over the code-planner:** fishing (about 1 gold every 2.6 s alongside a
+  school, worth about 9 GDP points a 30-second round at census 1,000) and rebels,
+  neither of which the code-planner uses. PT boats aren't available to it yet.
+- **Timing is real.** It decides in a background thread: in realtime its seat does
+  nothing until the answer arrives (4 s on average in its first game), but it never
+  holds up the other seat. In lockstep the game waits for it.
+- **Failure is safe:** an API error, a refusal, an unusable answer or no answer
+  within 25 s falls back to the code-planner's suggestion for that round, logged.
+- **Cost:** about $0.004 for a 10-round game.
+- **Weakness:** it mostly follows the code-planner's suggestion, so it inherits its
+  economy, and its departures can be worse as well as better. Thinking time costs
+  game time in realtime.
+
 ---
 
 ## 4. Side by side
 
-| | idle | random-buyer | fixed-build-order | fisher | greedy | planner |
-|---|---|---|---|---|---|---|
-| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game |
-| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start |
-| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square |
-| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game |
-| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more |
-| **Fishes** | no | no | no | yes | no | no |
-| **Uses rebels or PT boats** | no | by chance | no | no | no | no |
-| **Looks at the opponent** | no | no | no | no | no | no |
-| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator |
+| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku |
+|---|---|---|---|---|---|---|---|
+| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner |
+| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought |
+| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
+| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast |
+| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to |
+| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to |
+| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet |
+| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold and island |
+| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time |
 
 ---
 
@@ -339,6 +386,11 @@ planner won **all 20 games**, by **+39.3 points a game** (95% interval +33.1 to
 +45.5), mean score 527 to 488. That matches what its simulator predicted (528 vs
 488), so the model is accurate enough that what it plans is what it gets.
 
+**Haiku vs code-planner** (one realtime game, 10 × 30 s, seed 400, Haiku on the
+left): code-planner won **531–524**. Haiku followed the code-planner's suggestion
+for 7 rounds, then bought a boat and fished, winning rounds 9 and 10 by 4 points
+each; it lost the game in round 4, 2 gold short of a house.
+
 **Showcase game** (30 rounds × 60 s): greedy beat fisher **2,131–1,594**. Round by
 round in the [graph page](https://claude.ai/artifact/69ttoexCu8jbFzZGRAFxUj).
 
@@ -359,7 +411,7 @@ protocol**: newline-delimited JSON over TCP, documented in
 
 ```
 uv run utopia-agent play --left "cmd:python3 examples/random_agent.py" --right greedy
-uv run utopia-agent series "cmd:uv run python examples/builtin_agent.py planner" greedy
+uv run utopia-agent series "cmd:uv run python examples/builtin_agent.py code-planner" greedy
 ```
 
 ```mermaid

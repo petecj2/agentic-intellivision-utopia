@@ -111,6 +111,72 @@ def _slug(spec: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", spec.split("/")[-1] if spec.startswith("cmd:") else spec)[:40]
 
 
+def play_one(spec: dict) -> dict:
+    """One game of a series, start to finish; top level so a process pool can run it.
+
+    spec: game, left, right, seed, rounds, seconds, realtime, view, run_dir.
+    """
+    run_dir = Path(spec["run_dir"])
+    cfg = (BridgeConfig(port=0, mechanism="realtime", speed=1.0, window=False) if spec["realtime"]
+           else BridgeConfig(port=0, mechanism="block", speed=0, window=False))
+    agent_l, close_l = make_agent(spec["left"], "L", run_dir)
+    agent_r, close_r = make_agent(spec["right"], "R", run_dir)
+    try:
+        with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
+            result = run_match(server, agent_l, agent_r, rounds=spec["rounds"], seconds=spec["seconds"],
+                               seed=spec["seed"], view=spec["view"])
+    finally:
+        close_l()
+        close_r()
+    write_artifacts(result, run_dir)
+    final = result.final or {"L": 0, "R": 0}
+    winner = None if final["L"] == final["R"] else (spec["left"] if final["L"] > final["R"] else spec["right"])
+    cost = sum(n.get("cost", 0) for notes in result.agent_notes.values() for n in notes if isinstance(n, dict))
+    return {"game": spec["game"], "seed": spec["seed"], "left": spec["left"], "right": spec["right"],
+            "final": final, "winner": winner, "run_dir": str(run_dir), "error": result.error,
+            "llm_cost": round(cost, 5)}
+
+
+def run_best_of_parallel(a: str, b: str, *, games: int, rounds: int, seconds: int, first_seed: int,
+                         seed_spacing: int, series_dir: Path, realtime: bool, view: str = "player",
+                         on_game=None) -> dict:
+    """All ``games`` played at once (one process each); the majority wins. ``a`` takes the
+    left island in game 1 and the islands alternate. Since every game is played, the
+    result also says after which game the series was decided, in game order."""
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    specs = []
+    for g in range(games):
+        left, right = (a, b) if g % 2 == 0 else (b, a)
+        specs.append({"game": g + 1, "left": left, "right": right, "seed": first_seed + seed_spacing * g,
+                      "rounds": rounds, "seconds": seconds, "realtime": realtime, "view": view,
+                      "run_dir": str(series_dir / f"game{g + 1}-{_slug(left)}-vs-{_slug(right)}")})
+    results = {}
+    with ProcessPoolExecutor(max_workers=games) as pool:
+        futures = [pool.submit(play_one, s) for s in specs]
+        for f in as_completed(futures):
+            game = f.result()
+            results[game["game"]] = game
+            if on_game:
+                on_game(game)
+    played, wins, need, decided = [], {a: 0, b: 0}, games // 2 + 1, None
+    for g in sorted(results):
+        game = results[g]
+        if game["winner"]:
+            wins[game["winner"]] += 1
+        game["series"] = dict(wins)
+        if decided is None and max(wins.values()) >= need:
+            decided = g
+        played.append(game)
+    champion = max(wins, key=wins.get) if max(wins.values()) >= need else None
+    summary = {"format": f"best of {games}", "a": a, "b": b, "rounds": rounds, "seconds": seconds, "view": view,
+               "mechanism": "realtime" if realtime else "lockstep", "parallel": True,
+               "wins": wins, "champion": champion, "decided_after_game": decided,
+               "llm_cost": round(sum(g["llm_cost"] for g in played), 5), "games": played}
+    (series_dir / "bestof.json").write_text(json.dumps(summary, indent=1) + "\n")
+    return summary
+
+
 def run_best_of(a: str, b: str, *, games: int, rounds: int, seconds: int, first_seed: int,
                 seed_spacing: int, series_dir: Path, on_game=None, view: str = "player") -> dict:
     """First to a majority of ``games`` wins. ``a`` takes the left island in game 1 and

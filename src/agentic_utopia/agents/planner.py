@@ -192,6 +192,9 @@ def sim_from(obs: Observation) -> Sim:
     for sq in st.islands[side]:
         on[sq.contents] = on.get(sq.contents, 0) + 1
     boats = sum(1 for b in st.boats if b.owner == side and b.kind == "fishing_boat")
+    cur = st.cursors.get(side)
+    if cur is not None and cur.kind == "fishing_boat":  # out fishing: still ours (step 8b fix)
+        boats += 1
     p = obs.me
     # Real crops of unknown age: treat them as one round old (past the riskiest round).
     crops = (0.0, float(on.get("crops", 0)))
@@ -204,7 +207,7 @@ class Planner(Agent):
     """Multi-round lookahead: buys this round's set of purchases that maximises its
     simulated total score for the rest of the game (two-level rollout planning)."""
 
-    name = "planner"
+    name = "code-planner"
     #: Rollout depth (see the module doc): 2 found +40 points over depth 1 in simulation.
     DEPTH = 2
     #: Depth 2 costs grow fast with the rounds left (0.6 s a decision for 10 rounds,

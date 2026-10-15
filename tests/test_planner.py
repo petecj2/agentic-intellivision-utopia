@@ -72,3 +72,15 @@ def test_in_the_last_round_it_buys_nothing_that_scores_nothing():
     base, _ = P.score_and_next(s)
     for item in items:
         assert P.score_and_next(P.buy(s, [item]))[0] > base or item != "factory"
+
+
+def test_a_boat_out_fishing_still_counts_as_owned():
+    import sys
+    sys.path.insert(0, "tests")
+    from test_agents import state
+    from agentic_utopia.agents.base import Observation
+
+    st = state(cursor=("fishing_boat", 30, 60))
+    sim = P.sim_from(Observation(1000, "L", 3, 10, 30, 25, st))
+    assert sim.fishing_boats == 1
+    assert "fishing_boat" not in P.plan_round(sim, 8, depth=1)[0]  # doesn't suggest a second one

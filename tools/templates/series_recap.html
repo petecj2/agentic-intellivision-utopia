@@ -220,7 +220,7 @@
 
   <section class="seg" id="flow">
     <div class="seg-head"><span class="tab">Game flow</span><h2 id="flow-title">Running lead</h2>
-      <p>Points ahead after each round, from the selected game. Above the line, the planner leads; below, greedy does.</p></div>
+      <p>Points ahead after each round, from the selected game. Above the line, the code planner leads; below, greedy does.</p></div>
     <div class="gamepick" id="pick-flow"></div>
     <div class="panel"><div class="chart" id="chart-flow"></div></div>
   </section>
@@ -253,13 +253,13 @@
   </section>
 
   <section class="seg" id="forecast">
-    <div class="seg-head"><span class="tab">Crystal ball</span><h2>The planner's forecast</h2>
-      <p>At the start of every round the planner predicts its final score by simulating the rest of the game. How close did it get?</p></div>
+    <div class="seg-head"><span class="tab">Crystal ball</span><h2>The code planner's forecast</h2>
+      <p>At the start of every round the code planner predicts its final score by simulating the rest of the game. How close did it get?</p></div>
     <div class="two">
       <div class="panel"><div class="chart" id="chart-forecast"></div>
         <p class="cap" id="forecast-cap"></p></div>
       <div class="panel"><div class="chart" id="chart-pop"></div>
-        <p class="cap">Population after each round, every game. The planner keeps its island small, so each point of score is cheaper.</p></div>
+        <p class="cap">Population after each round, every game. The code planner keeps its island small, so each point of score is cheaper.</p></div>
     </div>
   </section>
 
@@ -291,8 +291,8 @@
 (() => {
   const D = JSON.parse(document.getElementById('series-data').textContent);
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const COLOR = { planner: css('--planner'), greedy: css('--greedy') };
-  const NAME = { planner: 'Planner', greedy: 'Greedy' };
+  const COLOR = { 'code-planner': css('--planner'), greedy: css('--greedy') };
+  const NAME = { 'code-planner': 'Code Planner', greedy: 'Greedy' };
   const fmt = d3.format(',');
   const A = D.a, B = D.b;                       // A took the left island in game 1
   const games = D.games;
@@ -342,7 +342,7 @@
     const info = document.createElement('div');
     const n = document.createElement('div'); n.className = 'name'; n.textContent = NAME[agent];
     const sub = document.createElement('div'); sub.className = 'sub';
-    sub.textContent = agent === 'planner' ? 'Looks ahead to the final round' : 'Maximises this round only';
+    sub.textContent = agent === 'code-planner' ? 'Looks ahead to the final round' : 'Maximises this round only';
     info.append(n, sub);
     const flow = document.getElementById(`flow-${agent}`);
     if (flow) {
@@ -477,7 +477,7 @@
     const el = document.getElementById('chart-flow');
     const H = 300;
     const { svg, W } = svgFor(el, H);
-    const pS = sideOf(g, 'planner'), gS = sideOf(g, 'greedy');
+    const pS = sideOf(g, 'code-planner'), gS = sideOf(g, 'greedy');
     const pts = [{ round: 0, lead: 0 }].concat(g.per_round.map(r => ({ round: r.round, lead: r[pS].total - r[gS].total,
       p: r[pS], q: r[gS] })));
     const ext = d3.max(pts, d => Math.abs(d.lead)) || 10;
@@ -492,20 +492,20 @@
       .attr('text-anchor', 'end').text(d => (d > 0 ? '+' : '') + fmt(d)));
     axisText(svg.append('g').selectAll('text').data([1, 5, 10, 15, 20, 25, 30].filter(t => t <= D.rounds)).join('text')
       .attr('x', d => x(d)).attr('y', H - mb + 18).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
-    axisText(svg.append('text').attr('x', ml + 4).attr('y', mt - 8).text(`▲ ${NAME.planner} ahead`)).style('fill', COLOR.planner);
+    axisText(svg.append('text').attr('x', ml + 4).attr('y', mt - 8).text(`▲ ${NAME['code-planner']} ahead`)).style('fill', COLOR['code-planner']);
     axisText(svg.append('text').attr('x', ml + 4).attr('y', H - mb - 6).text(`▼ ${NAME.greedy} ahead`)).style('fill', COLOR.greedy);
     const clipId = `clip-${Math.random().toString(36).slice(2)}`;
     const defs = svg.append('defs');
     defs.append('clipPath').attr('id', clipId + 'a').append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', y(0));
     defs.append('clipPath').attr('id', clipId + 'b').append('rect').attr('x', 0).attr('y', y(0)).attr('width', W).attr('height', H);
     const area = d3.area().x(d => x(d.round)).y0(y(0)).y1(d => y(d.lead));
-    svg.append('path').datum(pts).attr('d', area).attr('clip-path', `url(#${clipId}a)`).style('fill', COLOR.planner).style('opacity', .28);
+    svg.append('path').datum(pts).attr('d', area).attr('clip-path', `url(#${clipId}a)`).style('fill', COLOR['code-planner']).style('opacity', .28);
     svg.append('path').datum(pts).attr('d', area).attr('clip-path', `url(#${clipId}b)`).style('fill', COLOR.greedy).style('opacity', .28);
     const line = d3.line().x(d => x(d.round)).y(d => y(d.lead));
-    svg.append('path').datum(pts).attr('d', line).attr('clip-path', `url(#${clipId}a)`).style('fill', 'none').style('stroke', COLOR.planner).style('stroke-width', 2.5);
+    svg.append('path').datum(pts).attr('d', line).attr('clip-path', `url(#${clipId}a)`).style('fill', 'none').style('stroke', COLOR['code-planner']).style('stroke-width', 2.5);
     svg.append('path').datum(pts).attr('d', line).attr('clip-path', `url(#${clipId}b)`).style('fill', 'none').style('stroke', COLOR.greedy).style('stroke-width', 2.5);
     const end = pts[pts.length - 1];
-    svg.append('circle').attr('cx', x(end.round)).attr('cy', y(end.lead)).attr('r', 5).style('fill', end.lead >= 0 ? COLOR.planner : COLOR.greedy);
+    svg.append('circle').attr('cx', x(end.round)).attr('cy', y(end.lead)).attr('r', 5).style('fill', end.lead >= 0 ? COLOR['code-planner'] : COLOR.greedy);
     const t = tip(el);
     const rule = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', css('--muted')).attr('visibility', 'hidden');
     svg.append('rect').attr('x', ml).attr('y', mt).attr('width', W - ml - mr).attr('height', H - mt - mb).style('fill', 'transparent')
@@ -516,13 +516,13 @@
         rule.attr('x1', x(rd)).attr('x2', x(rd)).attr('visibility', 'visible');
         t.innerHTML = '';
         t.append(Object.assign(document.createElement('div'), { className: 't', textContent: `After round ${rd}` }));
-        [['planner', d.p], ['greedy', d.q]].forEach(([agent, v]) => {
+        [['code-planner', d.p], ['greedy', d.q]].forEach(([agent, v]) => {
           const row = document.createElement('div');
           row.innerHTML = `<span class="dot" style="--c:${COLOR[agent]}"></span> `;
           row.append(document.createTextNode(`${NAME[agent]} ${fmt(v.total)} (round ${v.score})`));
           t.append(row);
         });
-        t.append(Object.assign(document.createElement('div'), { textContent: d.lead === 0 ? 'Level' : `${d.lead > 0 ? NAME.planner : NAME.greedy} +${fmt(Math.abs(d.lead))}` }));
+        t.append(Object.assign(document.createElement('div'), { textContent: d.lead === 0 ? 'Level' : `${d.lead > 0 ? NAME['code-planner'] : NAME.greedy} +${fmt(Math.abs(d.lead))}` }));
         const s = el.clientWidth / W; place(el, t, x(rd) * s, y(d.lead) * s);
       })
       .on('pointerleave', () => { t.hidden = true; rule.attr('visibility', 'hidden'); });
@@ -532,7 +532,7 @@
   function drawHeat() {
     const el = document.getElementById('chart-heat');
     const rows = [];
-    games.forEach(g => ['planner', 'greedy'].forEach(agent => rows.push({ g, agent, s: sideOf(g, agent) })));
+    games.forEach(g => ['code-planner', 'greedy'].forEach(agent => rows.push({ g, agent, s: sideOf(g, agent) })));
     const labels = rows.map(r => `G${r.g.game} ${NAME[r.agent]}`);
     const cell = 22;
     const H = rows.length * cell + 30;
@@ -570,7 +570,7 @@
     const el = document.getElementById('chart-forecast');
     const H = 280;
     const { svg, W } = svgFor(el, H);
-    const series = games.map(g => ({ g, s: sideOf(g, 'planner'), f: g.forecast || [] })).filter(d => d.f.length);
+    const series = games.map(g => ({ g, s: sideOf(g, 'code-planner'), f: g.forecast || [] })).filter(d => d.f.length);
     const all = series.flatMap(d => d.f.map(x => x.forecast_final).concat([d.g.final[d.s]]));
     const y0 = d3.scaleLinear([d3.min(all) * 0.97, d3.max(all) * 1.01], [1, 0]).nice();
     const ticks = y0.ticks(5);
@@ -585,9 +585,9 @@
     series.forEach((d, i) => {
       const op = shades(i);
       svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y(d.g.final[d.s])).attr('y2', y(d.g.final[d.s]))
-        .style('stroke', COLOR.planner).style('stroke-dasharray', '3 4').style('opacity', op * .7);
+        .style('stroke', COLOR['code-planner']).style('stroke-dasharray', '3 4').style('opacity', op * .7);
       svg.append('path').datum(d.f).attr('d', d3.line().x(p => x(p.round)).y(p => y(p.forecast_final)))
-        .style('fill', 'none').style('stroke', COLOR.planner).style('stroke-width', 2).style('opacity', op);
+        .style('fill', 'none').style('stroke', COLOR['code-planner']).style('stroke-width', 2).style('opacity', op);
       ends.push({ y: y(d.g.final[d.s]), text: `G${d.g.game} ${fmt(d.g.final[d.s])}` });
     });
     ends.sort((a, b) => a.y - b.y);
@@ -607,7 +607,7 @@
     const el = document.getElementById('chart-pop');
     const H = 280;
     const { svg, W } = svgFor(el, H);
-    const lines = games.flatMap(g => ['planner', 'greedy'].map(agent => ({ g, agent, s: sideOf(g, agent) })));
+    const lines = games.flatMap(g => ['code-planner', 'greedy'].map(agent => ({ g, agent, s: sideOf(g, agent) })));
     const max = d3.max(lines, l => d3.max(l.g.per_round, r => r[l.s].census));
     const y0 = d3.scaleLinear([900, max], [1, 0]).nice();
     const ticks = y0.ticks(5);
@@ -620,7 +620,7 @@
     lines.forEach(l => svg.append('path').datum(l.g.per_round).attr('d', d3.line().x(r => x(r.round)).y(r => y(r[l.s].census)))
       .style('fill', 'none').style('stroke', COLOR[l.agent]).style('stroke-width', 1.8).style('opacity', .85));
     const endAvg = (agent) => d3.mean(lines.filter(l => l.agent === agent), l => l.g.per_round[l.g.per_round.length - 1][l.s].census);
-    const labs = ['planner', 'greedy'].map(a => ({ a, y: y(endAvg(a)) })).sort((p, q) => p.y - q.y);
+    const labs = ['code-planner', 'greedy'].map(a => ({ a, y: y(endAvg(a)) })).sort((p, q) => p.y - q.y);
     if (labs[1].y - labs[0].y < 16) labs[1].y = labs[0].y + 16;
     labs.forEach(l => axisText(svg.append('text').attr('x', W - mr + 6).attr('y', l.y).attr('dy', '.32em').text(`${NAME[l.a]} ~${fmt(Math.round(endAvg(l.a)))}`)).style('fill', COLOR[l.a]));
   }
@@ -724,7 +724,7 @@
   function gcLines(el, g, field, opts = {}) {
     const H = opts.height || 230;
     const { svg, W } = svgFor(el, H);
-    const sides = ['planner', 'greedy'].map(a => ({ a, s: sideOf(g, a) }));
+    const sides = ['code-planner', 'greedy'].map(a => ({ a, s: sideOf(g, a) }));
     const rows = g.per_round;
     const yMax = opts.yMax ?? d3.max(rows, r => Math.max(r.L[field], r.R[field]));
     const yMin = opts.yMin ?? 0;
@@ -751,7 +751,7 @@
         if (!first) return;
         svg.append('line').attr('x1', x(first.round)).attr('x2', x(first.round)).attr('y1', y(100)).attr('y2', H - mb)
           .style('stroke', COLOR[a]).style('stroke-dasharray', '2 4').style('opacity', .8);
-        axisText(svg.append('text').attr('x', x(first.round) - 5).attr('y', a === 'planner' ? y(22) : y(10)).attr('text-anchor', 'end')
+        axisText(svg.append('text').attr('x', x(first.round) - 5).attr('y', a === 'code-planner' ? y(22) : y(10)).attr('text-anchor', 'end')
           .text(`${NAME[a]} first 100: round ${first.round}`)).style('fill', COLOR[a]);
       });
     }
@@ -842,18 +842,18 @@
 
   // ---------- analysis ----------
   function analysis() {
-    const P = S.planner, G = S.greedy;
+    const P = S['code-planner'], G = S.greedy;
     const firstPerfect = (agent) => {
       const r = games.map(g => (g.per_round.find(x => x[sideOf(g, agent)].score === 100) || {}).round).filter(Boolean);
       return r.length ? Math.min(...r) : null;
     };
-    const fp = firstPerfect('planner'), fg = firstPerfect('greedy');
+    const fp = firstPerfect('code-planner'), fg = firstPerfect('greedy');
     const paras = [
-      `<b>The difference is patience.</b> Greedy buys whatever raises this round's score. The planner simulates every round left before it spends, so it saves when a bigger purchase next round is worth more and stops investing when the end is near. Over the series it made ${fmt(P.buys)} purchases to greedy's ${fmt(G.buys)}.`,
-      `<b>Small islands score big.</b> Every part of the score is divided by the population in hundreds. The planner's population peaked at ${fmt(P.peakPop)}, greedy's at ${fmt(G.peakPop)}. Schools help twice: a point each, and 0.3% off the birth rate. The planner built ${fmt(P.built.school || 0)} schools to greedy's ${fmt(G.built.school || 0)}.`,
-      `<b>Getting to 100.</b> ` + (fp ? `The planner's first perfect round came in round ${fp}` : `The planner never hit 100`)
+      `<b>The difference is patience.</b> Greedy buys whatever raises this round's score. The code planner simulates every round left before it spends, so it saves when a bigger purchase next round is worth more and stops investing when the end is near. Over the series it made ${fmt(P.buys)} purchases to greedy's ${fmt(G.buys)}.`,
+      `<b>Small islands score big.</b> Every part of the score is divided by the population in hundreds. The code planner's population peaked at ${fmt(P.peakPop)}, greedy's at ${fmt(G.peakPop)}. Schools help twice: a point each, and 0.3% off the birth rate. The code planner built ${fmt(P.built.school || 0)} schools to greedy's ${fmt(G.built.school || 0)}.`,
+      `<b>Getting to 100.</b> ` + (fp ? `The code planner's first perfect round came in round ${fp}` : `The code planner never hit 100`)
         + (fg ? `; greedy's in round ${fg}.` : `; greedy never did.`) + ` In all it posted ${P.perfect} perfect rounds to greedy's ${G.perfect}.`,
-      `<b>Money in the bank isn't points.</b> Greedy finished games with ${fmt(Math.round(G.gold / games.length))} gold unspent on average, the planner with ${fmt(Math.round(P.gold / games.length))}. Once every part of the score is capped, greedy has nothing it wants to buy.`,
+      `<b>Money in the bank isn't points.</b> Greedy finished games with ${fmt(Math.round(G.gold / games.length))} gold unspent on average, the code planner with ${fmt(Math.round(P.gold / games.length))}. Once every part of the score is capped, greedy has nothing it wants to buy.`,
       `<b>Neither side played rough.</b> Both are economic agents: no rebels, no PT boats, no fishing. Those are the moves the LLM strategists of step 8b will get to try.`,
     ];
     document.getElementById('notes').innerHTML = paras.map(p => `<p>${p}</p>`).join('');
