@@ -31,8 +31,8 @@ def make(cls):
     return a
 
 
-def test_registry_has_the_five_baselines():
-    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy"}
+def test_registry_has_the_baselines_and_the_planner():
+    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "planner"}
 
 
 def test_idle_never_acts():

@@ -13,7 +13,7 @@ import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .agents.baselines import REGISTRY
+from .agents.external import make_agent
 from .config import BridgeConfig
 from .game.memory_map import watch_addresses
 from .game.state import RAM_RANGES
@@ -104,18 +104,31 @@ class SeriesReport:
         return "\n".join(lines)
 
 
+def _slug(spec: str) -> str:
+    """A folder-safe name for an agent spec (``cmd:...`` specs hold paths and spaces)."""
+    import re
+
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", spec.split("/")[-1] if spec.startswith("cmd:") else spec)[:40]
+
+
 def run_series(a: str, b: str, seeds: list[int], *, rounds: int, seconds: int, realtime: bool,
                series_dir: Path, on_game=None) -> SeriesReport:
     mechanism = "realtime" if realtime else "lockstep"
     report = SeriesReport(a, b, rounds, seconds, mechanism)
     for seed in seeds:
         for left, right in ((a, b), (b, a)):
-            run_dir = series_dir / f"seed{seed}-{left}-vs-{right}"
+            run_dir = series_dir / f"seed{seed}-{_slug(left)}-vs-{_slug(right)}"
             cfg = (BridgeConfig(port=0, mechanism="realtime", speed=1.0, window=False) if realtime
                    else BridgeConfig(port=0, mechanism="block", speed=0, window=False))
-            with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
-                result: MatchResult = run_match(server, REGISTRY[left](), REGISTRY[right](),
-                                                rounds=rounds, seconds=seconds, seed=seed)
+            agent_l, close_l = make_agent(left, "L", run_dir)
+            agent_r, close_r = make_agent(right, "R", run_dir)
+            try:
+                with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
+                    result: MatchResult = run_match(server, agent_l, agent_r,
+                                                    rounds=rounds, seconds=seconds, seed=seed)
+            finally:
+                close_l()
+                close_r()
             write_artifacts(result, run_dir)
             game = SeriesGame(seed, left, right, result.final or {"L": 0, "R": 0}, str(run_dir), result.error)
             report.games.append(game)

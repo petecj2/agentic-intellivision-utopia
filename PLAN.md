@@ -4,8 +4,8 @@ Agents that play Mattel Intellivision **Utopia** (1981) against each other in re
 time, in an emulator. Any match can be watched live or rendered to MP4 on request.
 
 This is the sibling of [`../agentic-pac-man`](../agentic-pac-man), and deliberately
-reuses its architecture and its hard-won lessons. **Steps 0–7 are done and
-passed** (§7.1–7.8); everything after them is still plan.
+reuses its architecture and its hard-won lessons. **Steps 0–7 and 8a are done and
+passed** (§7.1–7.9); everything after them is still plan.
 
 > **Status of the facts below.** Each fact is tagged with where it came from:
 > **[verified]** observed in MAME during step 0 (§7.1), **[manual]** the published
@@ -388,9 +388,10 @@ Each step has a concrete definition of done, as in the Pac-Man project.
 
    **Done; passed.** Results in §7.8.
 8. **Strategy rungs:**
-   - A code-only planner with multi-round lookahead on the economy model. **Build it
-     first; it is the control.**
-   - Then LLM strategists over the same tactics and motor layers: Claude models, Jev,
+   - **8a.** A code-only planner with multi-round lookahead on the economy model. **Build it
+     first; it is the control.** Plus out-of-process agents (folded in).
+     **Done; passed.** Results in §7.9.
+   - **8b.** Then LLM strategists over the same tactics and motor layers: Claude models, Jev,
      local Ollama models.
 9. **Tournament:** round-robin, Elo, confidence intervals, sample sizes from the
    measured variance.
@@ -735,6 +736,52 @@ run in lockstep; evaluation games are 10 × 30 s; agents keep full RAM visibilit
 out-of-process agents wait for step 8.
 
 **Tests:** 96.
+
+### 7.9 Step 8a results (2026-10-14)
+
+**Decisions** (the user's): out-of-process agents folded into 8a; the planner
+maximises its own total score; "done" means beating greedy in the 10 × 30 s
+evaluation format.
+
+**Crop survival, measured first** (`tools/measure_crop_survival.py`, 27 crops over 3
+seeds): crops don't last a fixed ~3 rounds. **A third die at the end of their first
+round**; the rest mostly last 3–5 rounds (lived 1 round: 9, 2: 1, 3: 4, 4: 5, 5: 5,
+6: 2, longer: 1). Several die in the same instant, which suggests weather. The
+planner's simulator tracks crops by age as expected counts on this curve.
+
+**The planner** (`agents/planner.py`): at each round start it tries every set of up
+to 5 purchases it can afford (buying nothing included), simulates the rest of the
+game for each with the step 5 model, and buys the best set. Results in simulation,
+10 × 30 s:
+
+| Follow-up policy in the simulation | Simulated total | vs greedy (488) |
+|---|---|---|
+| greedy (depth 1) | 490 | +2 |
+| the depth-1 planner (depth 2) | **528** | **+40** |
+
+Depth 1 failed because greedy never saves, so every plan that needs saving looked
+bad. Depth 2 found one: save in round 3 for a second house in round 4, crops for
+food, low population. Depth 2 costs at most 0.6 s per decision at 10 rounds but
+minutes at 30, so the planner uses it only in the last 12 rounds.
+
+**Live series, planner vs greedy** (10 seeds × both seats, 10 × 30 s, lockstep):
+**planner 20–0**, mean 527 to 488, margin **+39.3** per game (95% interval +33.1 to
++45.5). The simulator predicted +40: the model is accurate enough that what the
+planner plans is what it gets. **Done criterion met.**
+
+**Out-of-process agents** (`agents/wire.py`, `agents/external.py`): the agent wire
+protocol v1, newline-delimited JSON over TCP (hello → start → observe/command/result
+→ bye). `play` and `series` accept `cmd:<command>` for either seat. In lockstep the
+host waits for each answer; in realtime it asks without blocking, so a slow agent
+never stalls the other seat. Malformed replies, timeouts and hang-ups become logged
+protocol problems, not crashes. Examples: `examples/random_agent.py` (standard
+library only) and `examples/builtin_agent.py NAME` (any built-in agent, out of
+process). **Fidelity check:** the planner out of process vs greedy, seed 400, played
+the same game as in process: 690/690 RAM checkpoints and the same 156 inputs (only
+their order within a frame differed). It also ran cleanly in realtime.
+
+**Docs:** `AGENTS.md` has the planner and the protocol in the same format as the
+baselines. **Tests:** 124.
 
 ---
 

@@ -194,3 +194,13 @@ def _add(h: eco.Holdings, item: str) -> eco.Holdings:
 
 
 REGISTRY = {cls.name: cls for cls in (Idle, RandomBuyer, FixedBuildOrder, Fisher, Greedy)}
+
+
+def _register_more() -> None:
+    """Agents defined in other modules (imported late: they import this one)."""
+    from .planner import Planner
+
+    REGISTRY[Planner.name] = Planner
+
+
+_register_more()

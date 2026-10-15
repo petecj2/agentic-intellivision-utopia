@@ -2,7 +2,7 @@
 
 The policies that play Utopia: what each one does, how its decision loop works, and
 how they differ. The code is in [`src/agentic_utopia/agents/`](src/agentic_utopia/agents/);
-the steps that built them are in [PLAN.md](PLAN.md) §7.5–7.8.
+the steps that built them are in [PLAN.md](PLAN.md) §7.5–7.9.
 
 ```
 uv run utopia-agent agents                                # list them
@@ -10,8 +10,10 @@ uv run utopia-agent play --left greedy --right fisher     # one match, live wind
 uv run utopia-agent series greedy fisher --seeds 5        # both seats, several seeds
 ```
 
-All five agents here are **code-only baselines** (build step 6). LLM strategists
-and a multi-round code planner are step 8 and not built yet.
+Six agents, all code: five **baselines** (build step 6) and the **planner** (step
+8a), which looks ahead to the end of the game and is the comparison point the LLM
+strategists (step 8b, not built yet) will have to beat. Any of them, or an agent
+written in another language, can also play from another process (section 6).
 
 ---
 
@@ -108,7 +110,7 @@ These apply to every agent unless its section says otherwise:
 
 ## 3. The agents
 
-Weakest first, roughly. Section 4 has the evidence.
+Weakest first, roughly. Section 5 has the evidence.
 
 ### idle
 
@@ -242,21 +244,64 @@ flowchart TD
 - **Weakness:** it ignores the future (crops expiring, saving for a factory),
   ignores the opponent, and leaves its fishing boat in the harbour.
 
+### planner
+
+**At each round start, buys the set of purchases that maximises its predicted
+total score for the rest of the game.**
+
+```mermaid
+flowchart TD
+    A[Asked] --> B{First time asked<br/>this round?}
+    B -- no --> Q
+    B -- yes --> C["Read its island into the simulator:<br/>buildings, crops, rebels, gold, population"]
+    C --> D["List every set of up to 5 purchases it can afford,<br/>buying nothing included"]
+    D --> E["For each set: simulate the rest of the game<br/>with the planner itself choosing later rounds"]
+    E --> F["Keep the set with the highest simulated total<br/>(ties: fewer, then cheaper items)"]
+    F --> Q{"Purchases left in this round's queue,<br/>more than 3 s left?"}
+    Q -- yes --> G["Buy the next one, most expensive first,<br/>on the nearest free square"]
+    Q -- no --> N[Nothing until next round]
+```
+
+- **It plays the whole game, not the round.** A purchase is worth everything it
+  enables later, so the planner invests when it pays, **saves** when a bigger buy
+  next round is worth more, and stops investing near the end.
+- **Two levels deep.** Each candidate set is valued by simulating the later rounds
+  with the planner choosing them, one level shallower (rollout planning). With greedy
+  choosing the later rounds instead, it barely beat greedy in simulation (490 vs
+  488), because greedy never saves. At two levels it scored 528, and found a plan
+  greedy can't: save in round 3 for a second house in round 4, use crops for food,
+  and keep the population low.
+- **The simulator is the step 5 economy model** (income exact, population within one
+  person, score exact on 353 of 360 rounds), plus two things measured for it:
+  - **Crops die at random.** A third die at the end of their first round, the rest
+    mostly within 3–5 rounds (27 crops over 3 seeds). The simulator tracks crops by
+    age as expected counts on that survival curve.
+  - A predicted rebellion adds a rebel on a free square.
+- **It re-plans every round** from the real state, so the simulator's mistakes don't
+  pile up.
+- **Speed:** at most 0.6 s per decision in a 10-round game. Two levels get slow for
+  long games (minutes per decision at 30 rounds), so it plans two levels deep only
+  in the last 12 rounds and one level before that.
+- Like greedy, it never fishes, buys rebels or PT boats, or looks at the opponent.
+- **Weakness:** it is only as good as the simulator. It ignores fishing and rain
+  income, treats the opponent as absent, and plans for average crop survival rather
+  than the actual dice.
+
 ---
 
 ## 4. Side by side
 
-| | idle | random-buyer | fixed-build-order | fisher | greedy |
-|---|---|---|---|---|---|
-| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead |
-| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score |
-| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square |
-| **Looks at the score** | no | no | no | no | yes |
-| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) |
-| **Fishes** | no | no | no | yes | no |
-| **Uses rebels or PT boats** | no | by chance | no | no | no |
-| **Looks at the opponent** | no | no | no | no | no |
-| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted |
+| | idle | random-buyer | fixed-build-order | fisher | greedy | planner |
+|---|---|---|---|---|---|---|
+| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game |
+| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start |
+| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square |
+| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game |
+| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more |
+| **Fishes** | no | no | no | yes | no | no |
+| **Uses rebels or PT boats** | no | by chance | no | no | no | no |
+| **Looks at the opponent** | no | no | no | no | no | no |
+| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator |
 
 ---
 
@@ -281,20 +326,71 @@ flowchart TD
 won **8–2**, by +69 points a game on average (95% interval +25 to +113). The left
 seat won 7 of the 10 games, an early sign that the left island is favoured.
 
+**Planner vs greedy series** (10 seeds × both seats, 10 × 30 s; PLAN.md §7.9): the
+planner won **all 20 games**, by **+39.3 points a game** (95% interval +33.1 to
++45.5), mean score 527 to 488. That matches what its simulator predicted (528 vs
+488), so the model is accurate enough that what it plans is what it gets.
+
 **Showcase game** (30 rounds × 60 s): greedy beat fisher **2,131–1,594**. Round by
 round in the [graph page](https://claude.ai/artifact/69ttoexCu8jbFzZGRAFxUj).
 
-**What this does and doesn't show.** Every agent beats idle, and greedy is the
-strongest so far. Apart from greedy vs fisher, each pairing is **one game on one seed
-and one seat**, so the middle of the order (random-buyer, fixed-build-order, fisher)
-isn't settled. A proper ranking with confidence intervals is step 9.
+**What this does and doesn't show.** Every agent beats idle; the planner beats
+greedy decisively, and greedy beats fisher. Apart from those two series, each pairing
+is **one game on one seed and one seat**, so the middle of the order (random-buyer,
+fixed-build-order, fisher) isn't settled. A proper ranking with confidence intervals
+is step 9.
 
 ---
 
-## 6. Adding an agent
+## 6. Agents in other processes
+
+Either seat can be any program, in any language, that speaks the **agent wire
+protocol**: newline-delimited JSON over TCP, documented in
+[`agents/wire.py`](src/agentic_utopia/agents/wire.py). Give `play` or `series` a
+`cmd:` spec and the host starts the program and waits for it to connect:
+
+```
+uv run utopia-agent play --left "cmd:python3 examples/random_agent.py" --right greedy
+uv run utopia-agent series "cmd:uv run python examples/builtin_agent.py planner" greedy
+```
+
+```mermaid
+sequenceDiagram
+    participant H as Host (utopia-agent)
+    participant A as Agent process
+    A->>H: hello (protocol 1, name)
+    H->>A: start (side, rounds, seconds, seed)
+    loop whenever the seat has nothing running
+        H->>A: observe (the whole game state)
+        A->>H: command (build / launch / rebels / take_boat / anchor / steer / chase_fish / wait)
+        H->>A: result (succeeded or failed, and why)
+    end
+    H->>A: bye (final scores)
+```
+
+- **In lockstep the host waits for each answer**, so the game is frozen while the
+  agent thinks. **In realtime it doesn't**: the question stays open and the game
+  runs on, so a slow agent loses its own time but never holds up the other seat.
+- A malformed reply or an unknown command is logged as a protocol problem and the
+  seat waits half a second before being asked again; an agent that hangs up does
+  nothing for the rest of the game. Neither crashes the match.
+- `chase_fish` takes `until_gold` and/or `seconds` instead of a Python stop
+  condition.
+- **Two examples:** `examples/random_agent.py` uses only the protocol and the Python
+  standard library. `examples/builtin_agent.py NAME` runs any built-in agent (except
+  the fisher) out of process.
+- **Checked:** the planner run out of process, against greedy on the same seed and
+  seat, played **exactly the same game** as in process: all 690 RAM checkpoints
+  matched, with the same 156 inputs on the same frames.
+
+## 7. Adding an agent
 
 1. Subclass `Agent` (`agents/base.py`): set `name`, implement `act(obs)` to return a
    command or `None`, and optionally `reset(...)` and `on_result(command)`.
-2. Add it to `REGISTRY` in `agents/baselines.py` (or a new module, imported there).
+2. Register it in `agents/baselines.py` (`REGISTRY`, or `_register_more` for an
+   agent in its own module).
 3. Give it decision tests from hand-built states, as in `tests/test_agents.py`.
 4. Try it: `utopia-agent play --left <name> --right greedy`, then a `series`.
+
+Or write it in any language against the wire protocol (section 6) and pass
+`--left "cmd:<command>"`.

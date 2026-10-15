@@ -214,14 +214,26 @@ def cmd_agents(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_play(args: argparse.Namespace) -> int:
+def _check_agents(*specs: str) -> bool:
     from .agents.baselines import REGISTRY
+
+    for spec in specs:
+        if spec not in REGISTRY and not spec.startswith("cmd:"):
+            print(f"unknown agent {spec!r}; see `utopia-agent agents`, or use cmd:<command>", file=sys.stderr)
+            return False
+    return True
+
+
+def _label(spec: str) -> str:
+    return "external" if spec.startswith("cmd:") else spec
+
+
+def cmd_play(args: argparse.Namespace) -> int:
+    from .agents.external import ExternalAgentError, make_agent
     from .play import run_match, write_artifacts
 
-    for name in (args.left, args.right):
-        if name not in REGISTRY:
-            print(f"unknown agent {name!r}; see `utopia-agent agents`", file=sys.stderr)
-            return 2
+    if not _check_agents(args.left, args.right):
+        return 2
     if args.headless:
         cfg = BridgeConfig(port=0, mechanism="block", speed=0, window=False)
         mode = "headless, lockstep, unthrottled"
@@ -235,7 +247,7 @@ def cmd_play(args: argparse.Namespace) -> int:
             print(f"NOTE: realtime at {args.speed:g}x makes every agent's thinking time cost {args.speed:g}x as many\n"
                   "      game frames. Fine for code agents; unfair to slow ones. Use --lockstep to watch fast fairly,\n"
                   "      or play at 1x and `render --speedup` afterwards.\n")
-    run_dir = new_run_dir(f"play-{args.left}-vs-{args.right}")
+    run_dir = new_run_dir(f"play-{_label(args.left)}-vs-{_label(args.right)}")
     print(f"run dir      {run_dir}")
     print(f"match        {args.left} (left) vs {args.right} (right), {args.rounds} x {args.seconds}s, seed {args.seed}")
     print(f"mode         {mode}\n")
@@ -244,13 +256,19 @@ def cmd_play(args: argparse.Namespace) -> int:
         print(f"  round {r['round']:2d}   L {r['L']['score']:3d} (total {r['L']['total']:4d}, gold {r['L']['gold']:3d}, census {r['L']['census']:4d})"
               f"   R {r['R']['score']:3d} (total {r['R']['total']:4d}, gold {r['R']['gold']:3d}, census {r['R']['census']:4d})", flush=True)
 
+    closers = []
     try:
+        left, close = make_agent(args.left, "L", run_dir); closers.append(close)
+        right, close = make_agent(args.right, "R", run_dir); closers.append(close)
         with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
-            result = run_match(server, REGISTRY[args.left](), REGISTRY[args.right](),
+            result = run_match(server, left, right,
                                rounds=args.rounds, seconds=args.seconds, seed=args.seed, on_round=show)
-    except (MameNotFound, RomNotFound, SessionError) as exc:
+    except (MameNotFound, RomNotFound, SessionError, ExternalAgentError) as exc:
         print(exc, file=sys.stderr)
         return 1
+    finally:
+        for close in closers:
+            close()
     if result.per_round:
         show(result.per_round[-1])
     write_artifacts(result, run_dir)
@@ -262,6 +280,8 @@ def cmd_play(args: argparse.Namespace) -> int:
     print(f"final        L {result.final['L']}  R {result.final['R']}  -> "
           + (f"{result.agents[w]} ({w}) wins" if w else "draw"))
     print(f"commands     L {result.commands['L']}  R {result.commands['R']}")
+    for side, problems in result.violations.items():
+        print(f"protocol     {side}: {len(problems)} problem(s), e.g. {problems[0]}")
     if args.record:
         return _render(run_dir, Path(args.record), args.speedup)
     return 0
@@ -332,17 +352,14 @@ SEED_SPACING = 5
 
 
 def cmd_series(args: argparse.Namespace) -> int:
-    from .agents.baselines import REGISTRY
     from .series import run_series
 
-    for name in (args.a, args.b):
-        if name not in REGISTRY:
-            print(f"unknown agent {name!r}; see `utopia-agent agents`", file=sys.stderr)
-            return 2
+    if not _check_agents(args.a, args.b):
+        return 2
     # Adjacent title frames sometimes give the same game (402 = 403, 407 = 408 in step 7),
     # so seeds are spaced 5 frames apart and never adjacent.
     seeds = [args.first_seed + SEED_SPACING * i for i in range(args.seeds)]
-    series_dir = new_run_dir(f"series-{args.a}-vs-{args.b}")
+    series_dir = new_run_dir(f"series-{_label(args.a)}-vs-{_label(args.b)}")
     print(f"series dir   {series_dir}")
     print(f"series       {args.a} vs {args.b}: seeds {seeds[0]}..{seeds[-1]}, both seats, "
           f"{args.rounds} x {args.seconds}s, {'realtime' if args.realtime else 'lockstep'}\n")

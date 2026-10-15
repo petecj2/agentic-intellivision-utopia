@@ -50,6 +50,8 @@ class MatchResult:
     #: frame -> RAM fingerprint, every CHECKPOINT_EVERY frames that a state arrived on
     checkpoints: dict[int, str] = field(default_factory=dict)
     mechanism: str = ""
+    #: external agents' protocol problems, by side
+    violations: dict[str, list[str]] = field(default_factory=dict)
     error: str | None = None
 
     @property
@@ -62,7 +64,8 @@ class MatchResult:
         return {"agents": self.agents, "rounds": self.rounds, "seconds": self.seconds, "seed": self.seed,
                 "mechanism": self.mechanism,
                 "per_round": self.per_round, "final": self.final, "winner": self.winner,
-                "commands": self.commands, "error": self.error, "command_log": self.command_log}
+                "commands": self.commands, "violations": self.violations, "error": self.error,
+                "command_log": self.command_log}
 
 
 def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, seconds: int,
@@ -77,6 +80,9 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
     seen_done: set[int] = set()
     game_over_at = None
     result.mechanism = server.wait_for_hello(timeout=step_timeout).mechanism
+    for agent in agents.values():
+        if hasattr(agent, "set_mechanism"):  # external agents: block in lockstep only
+            agent.set_mechanism(result.mechanism)
     try:
         while True:
             st = server.recv_state(timeout=step_timeout)
@@ -125,6 +131,11 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
         server.send(protocol.quit_())
     except Exception:
         pass
+    for side, agent in agents.items():
+        if hasattr(agent, "finish"):
+            agent.finish(result.final)
+        if getattr(agent, "violations", None):
+            result.violations[side] = list(agent.violations)
     return result
 
 
