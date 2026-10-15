@@ -63,9 +63,17 @@ ends simply carries on when the next round starts.
 | `state` | the whole decoded game: both players' gold, census, scores and building counts; every square of both islands; anchored boats with owners; clouds, storms, pirates, fish; both cursors |
 | `me`, `opponent` | shortcuts to the two players |
 
-Agents currently see **everything in RAM**, including the opponent's gold and score,
-which a human player only sees by pressing side buttons. Whether to hide that is an
-open question for step 8.
+**By default agents get a player's-eye view** (`--view player`): everything on
+screen (both islands, boats, fish, pirates, clouds, the clock, and both players'
+gold, which the status line always shows) plus their **own** score, last round's
+score and census, which a player gets from the side buttons. The opponent's score,
+census, last round's score, building counts and selected item are blanked.
+`--view full` shows agents everything decoded from RAM instead.
+
+For every agent so far the two views give **identical games** (planner vs greedy:
+690/690 RAM checkpoints; fisher vs random-buyer: 706/706): none of them reads the
+opponent's hidden numbers. The motor commands always see everything, since they are
+the player's hands and eyes confirming a building appeared, not decisions.
 
 ### What an agent can do
 

@@ -9,7 +9,9 @@ requires-python = ">=3.13"
 
 # Deliberately empty through the bridge steps, as in agentic-pac-man: if the
 # handshake fails, the failure is the bridge and not an install.
-dependencies = []
+dependencies = [
+    "anthropic>=1.14.0",
+]
 
 [project.scripts]
 utopia-agent = "agentic_utopia.cli:main"

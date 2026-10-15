@@ -7,3 +7,7 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 *.mp4
+
+# Secrets: API keys live here, never in git.
+.env
+.env.*

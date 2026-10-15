@@ -31,8 +31,8 @@ def make(cls):
     return a
 
 
-def test_registry_has_the_baselines_and_the_planner():
-    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "planner"}
+def test_registry_has_every_agent():
+    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "planner", "haiku"}
 
 
 def test_idle_never_acts():
@@ -114,3 +114,17 @@ def test_chase_fish_runs_from_a_pirate():
     st = state(cursor=("fishing_boat", 60, 50), fish=[(80, 50)], pirates=[(70, 50)])
     fields = cmd.step(0, st)
     assert fields.get("disc") == "Left"  # away from the pirate, not toward the fish
+
+
+def test_player_view_hides_only_the_opponents_private_numbers():
+    from agentic_utopia.agents.base import player_view
+
+    st = state(gold=77)
+    seen = player_view(st, "L")
+    me, them = seen.players["L"], seen.players["R"]
+    assert me == st.players["L"]                                   # own numbers: side buttons
+    assert them.gold == st.players["R"].gold                       # on screen for both
+    assert them.census is None and them.total_score is None and them.last_score is None
+    assert set(them.counts.values()) == {None} and them.selected is None
+    assert seen.islands == st.islands and seen.boats == st.boats   # the whole map is visible
+    assert seen.objects == st.objects

@@ -261,8 +261,8 @@ def cmd_play(args: argparse.Namespace) -> int:
         left, close = make_agent(args.left, "L", run_dir); closers.append(close)
         right, close = make_agent(args.right, "R", run_dir); closers.append(close)
         with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
-            result = run_match(server, left, right,
-                               rounds=args.rounds, seconds=args.seconds, seed=args.seed, on_round=show)
+            result = run_match(server, left, right, rounds=args.rounds, seconds=args.seconds,
+                               seed=args.seed, on_round=show, view=args.view)
     except (MameNotFound, RomNotFound, SessionError, ExternalAgentError) as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -369,7 +369,8 @@ def cmd_bestof(args: argparse.Namespace) -> int:
 
     try:
         summary = run_best_of(args.a, args.b, games=args.games, rounds=args.rounds, seconds=args.seconds,
-                              first_seed=args.first_seed, seed_spacing=SEED_SPACING, series_dir=series_dir, on_game=show)
+                              first_seed=args.first_seed, seed_spacing=SEED_SPACING, series_dir=series_dir,
+                              on_game=show, view=args.view)
     except (MameNotFound, RomNotFound, SessionError) as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -398,7 +399,7 @@ def cmd_series(args: argparse.Namespace) -> int:
 
     try:
         report = run_series(args.a, args.b, seeds, rounds=args.rounds, seconds=args.seconds,
-                            realtime=args.realtime, series_dir=series_dir, on_game=show)
+                            realtime=args.realtime, series_dir=series_dir, on_game=show, view=args.view)
     except (MameNotFound, RomNotFound, SessionError) as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -462,6 +463,8 @@ def build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--record", metavar="OUT.mp4", help="render the match to MP4 afterwards")
     pl.add_argument("--speedup", type=float, default=1.0, help="playback speed of --record's video")
     pl.add_argument("--sound", action="store_true")
+    pl.add_argument("--view", default="player", choices=["player", "full"],
+                    help="what agents see: a player's-eye view (default) or all of RAM")
     pl.set_defaults(func=cmd_play)
 
     rp = sub.add_parser("replay", help="play a past match back from its input log")
@@ -485,6 +488,7 @@ def build_parser() -> argparse.ArgumentParser:
     se.add_argument("--rounds", type=int, default=10)
     se.add_argument("--seconds", type=int, default=30)
     se.add_argument("--realtime", action="store_true", help="play at 1x in realtime (default: lockstep)")
+    se.add_argument("--view", default="player", choices=["player", "full"], help="what agents see")
     se.set_defaults(func=cmd_series)
 
     bo = sub.add_parser("bestof", help="a best-of-N series: islands alternate, first to a majority wins")
@@ -494,6 +498,7 @@ def build_parser() -> argparse.ArgumentParser:
     bo.add_argument("--rounds", type=int, default=30)
     bo.add_argument("--seconds", type=int, default=60)
     bo.add_argument("--first-seed", type=int, default=600)
+    bo.add_argument("--view", default="player", choices=["player", "full"], help="what agents see")
     bo.set_defaults(func=cmd_bestof)
     return parser
 

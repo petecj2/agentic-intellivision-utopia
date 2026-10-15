@@ -25,6 +25,31 @@ MAME_CANDIDATES = ("/opt/homebrew/bin/mame", "/usr/local/bin/mame", "/opt/local/
 MECHANISMS = ("block", "pause", "realtime")
 
 
+#: Secrets (API keys) live in a local .env, gitignored. Loaded once at import; an
+#: existing environment variable always wins, and values are never logged.
+_ENV_FILE = PROJECT_ROOT / ".env"
+
+
+def load_env_file(path: Path = _ENV_FILE) -> list[str]:
+    """Load KEY=VALUE lines from ``.env``. Returns the names set, never the values."""
+    if not path.is_file():
+        return []
+    loaded = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+            loaded.append(key)
+    return loaded
+
+
+load_env_file()
+
+
 def find_mame() -> Path | None:
     override = os.environ.get("MAME_BIN")
     if override:

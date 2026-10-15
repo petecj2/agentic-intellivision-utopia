@@ -30,6 +30,12 @@ MERMAID_INIT = ('%%{init: {"theme": "dark", "themeVariables": {"fontFamily": "Ba
                 '"primaryTextColor": "#eef3fb", "lineColor": "#8d9bb6"}}}%%')
 
 
+#: Every box dark with light text. The viewer's renderer can ignore the init theme
+#: (it drew light grey boxes under light text), so style the nodes directly as well;
+#: the page's CSS backs this up.
+NODE_STYLE = "    classDef default fill:#16233d,stroke:#5b7bb0,stroke-width:1.5px,color:#eef3fb\n"
+
+
 def agent_flows(names: list[str]) -> str:
     """Each agent's decision-flow diagram and one-line summary, taken from AGENTS.md,
     as hidden panels the scorebug shows on hover. Escaped for HTML: the page's Mermaid
@@ -49,7 +55,7 @@ def agent_flows(names: list[str]) -> str:
             f'<div class="flow" data-agent="{html.escape(name)}" id="flow-{html.escape(name)}" role="tooltip">'
             f'<div class="flow-head">How the {html.escape(name)} decides</div>'
             f'<p class="flow-sum">{html.escape(" ".join(summary.group(1).split())) if summary else ""}</p>'
-            f'<pre class="mermaid">{html.escape(MERMAID_INIT + chr(10) + diagram.group(1), quote=False)}</pre>'
+            f'<pre class="mermaid">{html.escape(MERMAID_INIT + chr(10) + diagram.group(1) + NODE_STYLE, quote=False)}</pre>'
             f'<p class="flow-src">From AGENTS.md in the project repo</p></div>')
     return "".join(out)
 

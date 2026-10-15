@@ -783,6 +783,34 @@ their order within a frame differed). It also ran cleanly in realtime.
 **Docs:** `AGENTS.md` has the planner and the protocol in the same format as the
 baselines. **Tests:** 124.
 
+### 7.10 What agents may see (2026-10-14)
+
+The user asked how big an advantage the agents' full view of RAM gives over what a
+player could see. **Measured: none, for every agent so far.**
+
+**What a player can see:** the whole screen at all times (both islands, boats, rebels,
+fish, pirates, clouds, the clock and rounds left, and *both* players' gold on the
+status line), plus their own score, last round's score and census on demand (side
+buttons). Not the opponent's score, census or last score, nor internals such as crop
+ages.
+
+**What the agents read** (every field access in `agents/`): own gold, census, last
+score and total; the map; boats; cursors; fish and pirates. **Nothing of the
+opponent's.**
+
+**Check:** a player's-eye filter (`agents/base.player_view`) blanks the opponent's
+census, scores, counts and selected item. Planner vs greedy (seed 400) played under
+both views: **690/690 RAM checkpoints identical**, and identical to the original
+series game. Fisher vs random-buyer: **706/706 identical**.
+
+Remaining edges a bot has over a person are not information but reflexes: it reads
+its own census without pressing a button, sees sub-pixel positions, and reacts within
+a frame. Those belong to the motor layer, not to strategy.
+
+**Decision:** the player's-eye view is now the default (`--view player` on `play`,
+`series`, `bestof`); `--view full` remains for experiments. LLM strategists (step 8b)
+get the player's-eye view.
+
 ---
 
 ## 8. Concerns and risks

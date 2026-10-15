@@ -9,7 +9,7 @@ needs per-frame control.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..game.state import GameState
 from ..motor.commands import Command
@@ -32,6 +32,24 @@ class Observation:
     @property
     def opponent(self):
         return self.state.players["R" if self.side == "L" else "L"]
+
+
+#: What an agent may see. "full": everything decoded from RAM. "player": what a
+#: human player could see, i.e. the whole screen (both islands, boats, fish, pirates,
+#: both players' gold, the clock) plus their OWN score, last round's score and census
+#: (the side buttons), but not the opponent's score, census, last score, building
+#: counts or selected item. The motor commands always see everything: they are the
+#: player's hands and eyes confirming a building appeared, not decisions.
+VIEWS = ("full", "player")
+
+
+def player_view(state: GameState, side: str) -> GameState:
+    """``state`` as the player on ``side`` could see it (see VIEWS)."""
+    other = "R" if side == "L" else "L"
+    them = state.players[other]
+    hidden = replace(them, census=None, total_score=None, last_score=None,
+                     counts={k: None for k in them.counts}, selected=None)
+    return replace(state, players={side: state.players[side], other: hidden})
 
 
 class Agent:

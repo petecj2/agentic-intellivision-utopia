@@ -50,6 +50,7 @@ class MatchResult:
     #: frame -> RAM fingerprint, every CHECKPOINT_EVERY frames that a state arrived on
     checkpoints: dict[int, str] = field(default_factory=dict)
     mechanism: str = ""
+    view: str = "player"
     #: external agents' protocol problems, by side
     violations: dict[str, list[str]] = field(default_factory=dict)
     #: [round, start frame, end frame] for every round (for play-by-play timing)
@@ -66,7 +67,7 @@ class MatchResult:
 
     def to_dict(self) -> dict:
         return {"agents": self.agents, "rounds": self.rounds, "seconds": self.seconds, "seed": self.seed,
-                "mechanism": self.mechanism,
+                "mechanism": self.mechanism, "view": self.view,
                 "per_round": self.per_round, "final": self.final, "winner": self.winner,
                 "commands": self.commands, "violations": self.violations, "error": self.error,
                 "round_frames": self.round_frames, "agent_notes": self.agent_notes,
@@ -74,12 +75,21 @@ class MatchResult:
 
 
 def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, seconds: int,
-              seed: int = 400, step_timeout: float = 30.0, on_round=None) -> MatchResult:
+              seed: int = 400, step_timeout: float = 30.0, on_round=None, view: str = "player") -> MatchResult:
+    """``view``: what agents are shown, "player" (a player's-eye view, the default) or
+    "full" (all of RAM); see agents.base.VIEWS. For every agent so far the two give
+    identical games (PLAN.md section 7.10): none reads the opponent's hidden numbers."""
+    from .agents.base import VIEWS, player_view
+
+    if view not in VIEWS:
+        raise ValueError(f"view must be one of {VIEWS}, got {view!r}")
+    view_mode = view
     agents = {"L": left, "R": right}
     for side, agent in agents.items():
         agent.reset(side, rounds, seconds, seed)
     result = MatchResult({s: a.name for s, a in agents.items()}, rounds, seconds, seed)
     result.commands = {s: {"succeeded": 0, "failed": 0} for s in agents}
+    result.view = view
     machine, motor = GameMachine(), Motor()
     driver = SetupDriver(rounds=rounds, seconds=seconds, title_enter_at=seed)
     seen_done: set[int] = set()
@@ -94,9 +104,9 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
             result.inputs.extend(st.events)
             if st.frame % CHECKPOINT_EVERY == 0 and st.ram:
                 result.checkpoints[st.frame] = ram_hash(st.ram)
-            view = GameView.from_raw(st.frame, st.raw)
+            gv = GameView.from_raw(st.frame, st.raw)
             before = machine.phase
-            for event in machine.update(view):
+            for event in machine.update(gv):
                 if event.kind == "round_started":
                     result.round_frames.append([event.round, event.frame, None])
                 elif event.kind == "round_ended" and result.round_frames:
@@ -106,16 +116,16 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
                 game_over_at = game_over_at or st.frame
                 if st.frame - game_over_at >= AFTER_GAME_OVER:
                     result.final = {s: state.players[s].total_score for s in agents}
-                    _record_round(result, view.rounds_done, state)
+                    _record_round(result, gv.rounds_done, state)
                     break
                 server.send(protocol.noop())
                 continue
             if before == Phase.PAUSE and machine.phase == Phase.ROUND:
-                _record_round(result, view.rounds_done, state)
+                _record_round(result, gv.rounds_done, state)
                 if on_round:
                     on_round(result.per_round[-1])
             if machine.phase != Phase.ROUND:
-                packet = driver.next_action(machine.phase, view) if not driver.done else None
+                packet = driver.next_action(machine.phase, gv) if not driver.done else None
                 server.send(packet or protocol.noop())
                 continue
             for side, agent in agents.items():
@@ -128,8 +138,9 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
                                                    "status": cmd.status, "reason": cmd.reason, "frames": cmd.frames})
                         agent.on_result(cmd)
                 if act.idle:
-                    obs = Observation(st.frame, side, view.rounds_done + 1, view.rounds_total,
-                                      view.seconds_per_round, view.timer, state)
+                    seen = player_view(state, side) if view_mode == "player" else state
+                    obs = Observation(st.frame, side, gv.rounds_done + 1, gv.rounds_total,
+                                      gv.seconds_per_round, gv.timer, seen)
                     cmd = agent.act(obs)
                     if cmd is not None:
                         motor.submit(cmd)

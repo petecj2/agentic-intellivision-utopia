@@ -69,6 +69,21 @@
   .flow-sum { margin: .3rem 0 .8rem; color: #cdd7e8; line-height: 1.45; }
   .flow pre.mermaid { margin: 0; background: transparent; display: flex; justify-content: center; }
   .flow pre.mermaid svg { max-width: 100%; height: auto; }
+  /* Readable boxes whatever the renderer's own theme: dark fill, team-colour border, light text. */
+  .flow pre.mermaid svg .node rect, .flow pre.mermaid svg .node polygon,
+  .flow pre.mermaid svg .node circle, .flow pre.mermaid svg .node path {
+    fill: #16233d !important; stroke: var(--c) !important; stroke-width: 1.5px !important; }
+  .flow pre.mermaid svg .nodeLabel, .flow pre.mermaid svg .node .label,
+  .flow pre.mermaid svg .node text, .flow pre.mermaid svg .node foreignObject div,
+  .flow pre.mermaid svg .node foreignObject span, .flow pre.mermaid svg .node p {
+    color: #eef3fb !important; fill: #eef3fb !important; }
+  .flow pre.mermaid svg .edgeLabel, .flow pre.mermaid svg .edgeLabel p, .flow pre.mermaid svg .edgeLabel span,
+  .flow pre.mermaid svg .labelBkg {
+    background: #060b16 !important; background-color: #060b16 !important; color: #ffd27a !important; }
+  .flow pre.mermaid svg .edgeLabel rect { fill: #060b16 !important; }
+  .flow pre.mermaid svg .edgeLabel text { fill: #ffd27a !important; }
+  .flow pre.mermaid svg .flowchart-link, .flow pre.mermaid svg .edgePath path { stroke: #8d9bb6 !important; }
+  .flow pre.mermaid svg marker path, .flow pre.mermaid svg .arrowheadPath { fill: #8d9bb6 !important; stroke: #8d9bb6 !important; }
   .flow-src { margin: .6rem 0 0; font-size: .75rem; color: var(--muted); }
 
   .headline { display: flex; flex-direction: column; gap: .6rem; }
