@@ -1,0 +1,9 @@
+# Copyrighted; never distributed.
+roms/
+runs/
+__pycache__/
+.venv/
+*.avi
+.pytest_cache/
+.DS_Store
+*.mp4

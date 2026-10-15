@@ -1,0 +1,153 @@
+"""One match between two agents: setup, every round, game over.
+
+Step 6 needs this to try the baselines against each other. Step 7's match harness
+builds on it (seat swapping, many matches, MP4s, reports).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .agents.base import Agent, Observation
+from .game.machine import GameMachine, GameView, Phase
+from .game.setup import SetupDriver
+from .game.state import decode
+from .mame import protocol
+from .mame.bridge import BridgeServer
+from .mame.protocol import InputEvent
+from .motor.actuator import Motor
+
+AFTER_GAME_OVER = 30  # frames to wait for the final scores to land
+#: A RAM checkpoint is kept for every frame that is a multiple of this (and seen).
+CHECKPOINT_EVERY = 30
+
+
+def ram_hash(words: dict[int, int]) -> str:
+    """Short, order-independent-of-dict fingerprint of the shipped RAM."""
+    import hashlib
+
+    h = hashlib.blake2b(digest_size=8)
+    for addr in sorted(words):
+        h.update(addr.to_bytes(2, "little") + words[addr].to_bytes(2, "little"))
+    return h.hexdigest()
+
+
+@dataclass
+class MatchResult:
+    agents: dict[str, str]
+    rounds: int
+    seconds: int
+    seed: int
+    #: per round: {"round": n, "L": {...}, "R": {...}} read when the round's pause ends
+    per_round: list[dict] = field(default_factory=list)
+    final: dict[str, int] = field(default_factory=dict)
+    commands: dict[str, dict[str, int]] = field(default_factory=dict)
+    #: every finished command: frame, side, what, status, reason, frames taken
+    command_log: list[dict] = field(default_factory=list)
+    inputs: list[InputEvent] = field(default_factory=list)
+    #: frame -> RAM fingerprint, every CHECKPOINT_EVERY frames that a state arrived on
+    checkpoints: dict[int, str] = field(default_factory=dict)
+    mechanism: str = ""
+    error: str | None = None
+
+    @property
+    def winner(self) -> str | None:
+        if not self.final or self.final["L"] == self.final["R"]:
+            return None
+        return "L" if self.final["L"] > self.final["R"] else "R"
+
+    def to_dict(self) -> dict:
+        return {"agents": self.agents, "rounds": self.rounds, "seconds": self.seconds, "seed": self.seed,
+                "mechanism": self.mechanism,
+                "per_round": self.per_round, "final": self.final, "winner": self.winner,
+                "commands": self.commands, "error": self.error, "command_log": self.command_log}
+
+
+def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, seconds: int,
+              seed: int = 400, step_timeout: float = 30.0, on_round=None) -> MatchResult:
+    agents = {"L": left, "R": right}
+    for side, agent in agents.items():
+        agent.reset(side, rounds, seconds, seed)
+    result = MatchResult({s: a.name for s, a in agents.items()}, rounds, seconds, seed)
+    result.commands = {s: {"succeeded": 0, "failed": 0} for s in agents}
+    machine, motor = GameMachine(), Motor()
+    driver = SetupDriver(rounds=rounds, seconds=seconds, title_enter_at=seed)
+    seen_done: set[int] = set()
+    game_over_at = None
+    result.mechanism = server.wait_for_hello(timeout=step_timeout).mechanism
+    try:
+        while True:
+            st = server.recv_state(timeout=step_timeout)
+            result.inputs.extend(st.events)
+            if st.frame % CHECKPOINT_EVERY == 0 and st.ram:
+                result.checkpoints[st.frame] = ram_hash(st.ram)
+            view = GameView.from_raw(st.frame, st.raw)
+            before = machine.phase
+            machine.update(view)
+            state = decode(st.ram)
+            if machine.phase == Phase.GAME_OVER:
+                game_over_at = game_over_at or st.frame
+                if st.frame - game_over_at >= AFTER_GAME_OVER:
+                    result.final = {s: state.players[s].total_score for s in agents}
+                    _record_round(result, view.rounds_done, state)
+                    break
+                server.send(protocol.noop())
+                continue
+            if before == Phase.PAUSE and machine.phase == Phase.ROUND:
+                _record_round(result, view.rounds_done, state)
+                if on_round:
+                    on_round(result.per_round[-1])
+            if machine.phase != Phase.ROUND:
+                packet = driver.next_action(machine.phase, view) if not driver.done else None
+                server.send(packet or protocol.noop())
+                continue
+            for side, agent in agents.items():
+                act = motor.sides[side]
+                for cmd in act.done:
+                    if id(cmd) not in seen_done:
+                        seen_done.add(id(cmd))
+                        result.commands[side][cmd.status] += 1
+                        result.command_log.append({"frame": cmd.finished_at, "side": side, "what": cmd.describe(),
+                                                   "status": cmd.status, "reason": cmd.reason, "frames": cmd.frames})
+                        agent.on_result(cmd)
+                if act.idle:
+                    obs = Observation(st.frame, side, view.rounds_done + 1, view.rounds_total,
+                                      view.seconds_per_round, view.timer, state)
+                    cmd = agent.act(obs)
+                    if cmd is not None:
+                        motor.submit(cmd)
+            server.send(motor.packet(st.frame, state))
+    except Exception as exc:  # report, don't lose the partial result
+        result.error = f"{type(exc).__name__}: {exc}"
+    try:
+        server.send(protocol.quit_())
+    except Exception:
+        pass
+    return result
+
+
+def _record_round(result: MatchResult, rnd: int, state) -> None:
+    if result.per_round and result.per_round[-1]["round"] == rnd:
+        return
+    from .game.economy import Holdings
+
+    def side(s, p):
+        h = Holdings.from_state(state, s)
+        pt = sum(1 for b in state.boats if b.owner == s and b.kind == "pt_boat")
+        return {"score": p.last_score, "total": p.total_score, "gold": p.gold, "census": p.census,
+                # what's on the map, so graphs can show why a curve bends
+                "holdings": {"factory": h.factories, "school": h.schools, "hospital": h.hospitals,
+                             "housing": h.housing, "crops": h.crops, "fort": h.forts,
+                             "fishing_boat": h.fishing_boats, "pt_boat": pt, "rebels": h.rebels}}
+
+    result.per_round.append({"round": rnd, **{s: side(s, p) for s, p in state.players.items()}})
+
+
+def write_artifacts(result: MatchResult, run_dir: Path) -> None:
+    (run_dir / "result.json").write_text(json.dumps(result.to_dict(), indent=1) + "\n")
+    (run_dir / "checkpoints.json").write_text(json.dumps({str(k): v for k, v in result.checkpoints.items()}) + "\n")
+    with (run_dir / "inputs.jsonl").open("w") as f:
+        for e in result.inputs:
+            f.write(json.dumps(e.to_dict()) + "\n")

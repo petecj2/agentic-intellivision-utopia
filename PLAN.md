@@ -1,0 +1,832 @@
+# Agentic Utopia — Plan
+
+Agents that play Mattel Intellivision **Utopia** (1981) against each other in real
+time, in an emulator. Any match can be watched live or rendered to MP4 on request.
+
+This is the sibling of [`../agentic-pac-man`](../agentic-pac-man), and deliberately
+reuses its architecture and its hard-won lessons. **Steps 0–7 are done and
+passed** (§7.1–7.8); everything after them is still plan.
+
+> **Status of the facts below.** Each fact is tagged with where it came from:
+> **[verified]** observed in MAME during step 0 (§7.1), **[manual]** the published
+> instructions, **[RE]** Joe Zbiciak's disassembly, **[inferred]** my reading, not
+> sourced. Pac-Man's RAM map taught that a plausible unverified fact is worse than
+> none, so every one of these gets checked before an agent relies on it.
+
+---
+
+## 1. Goals
+
+- Drive Utopia from Python with an emulator, reading game state from **RAM, never pixels**.
+- Run **two agents head to head in real time**, one per controller, one per island.
+- **Watch a match live** between two agents, in a MAME window at normal speed.
+- **Render a match to MP4 on request**, not by default, ideally overlaid with what each
+  agent was trying to do. Most evaluation games run headless with no video at all.
+- A **ladder of agents**, from do-nothing to LLM strategists, compared properly:
+  matched conditions, both seats, enough games to resolve a difference.
+
+### Non-goals (for now)
+
+- Reinforcement learning or training loops (same as Pac-Man).
+- Computer vision.
+- Sharing a library with `agentic-pac-man`. Copy and adapt first; extract shared
+  pieces only once both projects have stabilised and the real overlap is visible.
+
+---
+
+## 2. The game
+
+Utopia was designed by Don Daglow for the Intellivision (1981–82). It's widely cited
+as one of the first sim / god games and an ancestor of real-time strategy.
+
+- **Two islands.** Player 1 rules the left island (green cursor), Player 2 the right
+  (red cursor). **[manual]**
+- **Setup.** Player 1 enters the number of rounds (1–50, default 15) and the round
+  length (30–120 s, default 60) on the keypad, confirming each with Enter. **[manual]**
+- **Money.** Each player starts with **100 gold bars** and gets **10 more every
+  round** whatever they do. **[manual]**
+- **Winning.** You win on **points, not gold**. Points are scored at the end of every
+  round, and the highest total after the last round wins. **[manual]**
+- **Rounds.** Play is real time inside a round. When the clock runs out, the action
+  freezes for a few seconds while income, population and score are calculated, then
+  play resumes where it left off. **[manual]** The pause lasts **3.48–3.50 s** and
+  shows "SCORES" then "TOTALS" in the status line **[verified]**.
+- **Status line** (bottom row): left gold, **rounds left** (counts down, not the round
+  number), seconds left, right gold **[verified]**.
+- **Game over** shows "FINAL SCORE / TOTALS" and stays there; Enter does not restart
+  the game **[verified]**. The cursors disappear.
+- **No computer opponent on Intellivision.** One-player mode just leaves the second
+  island idle. The ColecoVision port (Team Pixelboy, 2010s) *added* a computer
+  Player 2, which may be useful as a reference opponent. **[manual, sources disagree
+  by port]**
+
+### 2.1 What you can buy
+
+| Key | Item | Gold | Effect **[manual]** |
+|---|---|---|---|
+| 1 | Fort | 50 | Protects one square in every direction against rebels; also protects boats against pirates and enemy PT boats if it is on the shoreline |
+| 2 | Factory | 40 | ≥4 gold per round, more as well-being rises; pollution raises the death rate |
+| 3 | Acre of crops | 3 | Feeds ~500; rain passing over can earn bonus gold; lasts ~3 rounds and then needs replanting |
+| 4 | School | 35 | Raises well-being and factory productivity |
+| 5 | Hospital | 75 | Raises population and factory productivity |
+| 6 | Housing project | 60 | Houses 500; raises score and "harmony" |
+| 7 | Rebels | 30 | Dropped at a **random** spot on the *opponent's* island; they destroy what they land on |
+| 8 | PT boat | 40 | Appears in your harbour. Blocks pirates; sinks the opponent's fishing boats by moving onto them. Can't attack while anchored |
+| 9 | Fishing boat | 25 | Appears in your harbour. Feeds 500, earns 1 gold per round, plus **1 gold per second while stopped over a school of fish** |
+
+### 2.2 Controls
+
+The Intellivision controller has a 16-direction **disc**, a **12-key keypad** with a
+per-game overlay, and **side action buttons** (the two top buttons do the same thing,
+leaving three distinct buttons).
+
+| Input | Use |
+|---|---|
+| Disc | Move the cursor, or steer the boat you've taken control of |
+| 1–9 | Select an item (table above). The cursor fills with a preview; nothing is built or paid yet **[verified]** |
+| 0 | Switch the disc between the cursor and the boat under the cursor; releasing a boat anchors it **[verified]**: the cursor must sit on the boat's cell |
+| Enter | Starts setup from the title screen, confirms each setup number, and **confirms a build or a boat launch** **[verified]** |
+| Clear | Clear digits during setup; pause during play (ColecoVision port; Intellivision unconfirmed) |
+| Side buttons | While held, replace that player's gold number on screen: **Upper = total score, Lower-Left = census, Lower-Right = last round's score** **[verified]**. Gold itself is always on screen |
+
+- **A build is three steps:** move the cursor onto a free square of your own island,
+  press the item's key, then **Enter**. Gold is deducted and the building appears on
+  Enter **[verified]**. Step 0 recorded "no Enter needed"; that was wrong (its
+  schedule pressed Enter too, and the gold dropped only after it). Corrected in step 3.
+- **The square built on** is `((Y − 4) >> 3, (X − 4) >> 3)` from the cursor's
+  integer coordinates **[verified]**, 58/58 squares. Building on water or an occupied
+  square fails.
+- **Too little gold** gives a "razz" sound and nothing happens. **[manual]**
+- **Boats** are placed automatically in your harbour, so the cursor doesn't need to
+  move. **You can't launch a new boat while any boat sits in your harbour**, except an
+  opponent's fishing boat, which a new PT boat sinks. **[manual]**
+- **One cursor per player.** While you steer a boat you can't build, and the reverse.
+  **[manual]**
+
+### 2.3 Hazards (the computer controls these)
+
+- **Rain clouds** water crops and can earn gold by passing over them. They have no fixed
+  paths, but there are patterns. **[manual]**
+- **Tropical storms** can help or destroy crops, and occasionally destroy a building or
+  a boat. **[manual]**
+- **Hurricanes** all **start in the upper left**. They sink moving fishing boats (an
+  anchored boat may survive) and level other structures in their path with a 2/3
+  chance. A faster hurricane does less damage. **[manual]** Hurricanes are 5× as
+  destructive as tropical storms. **[RE]**
+- **Schools of fish** wander at random. **[manual]**
+- **Pirate ships** come and go at random, usually appearing first in the corners, and
+  sink any fishing boat they touch. Only forts, hurricanes and (rarely) storms sink
+  them. PT boats can only *block* them. **[manual]** Pirates never steer toward a
+  parked PT boat on purpose. **[RE]**
+- **Rebels** appear at the start of a round (never the first) when your people are
+  unhappy, or when the opponent buys them. They destroy what they land on unless a fort
+  covers that square. **[manual]**
+
+### 2.4 Scoring — the exact rules **[RE], corrected in step 5**
+
+From Joe Zbiciak's disassembly (he wrote jzIntv), via a blog summary. This runs once
+at the end of each round, in this order. **Step 5 checked every formula against 240
+real round results and 120 held-out ones; corrections are marked ✱** and the model is
+`game/economy.py` (§7.6).
+
+**1. Income**
+```
+gold += 4 × factories
+      + 1 × fishing_boats
+      + min(30, (schools + hospitals) × factories + hospitals)   # productivity bonus
+      + 10                                                       # flat; not counted in GDP
+round_GDP = everything above except the flat 10
+          + gold earned during the round (rain over crops, fishing over fish)   ✱
+```
+Income is **exact** (360/360). The rain and fishing gold arrive during the round, not
+in this payment, but they **do count toward GDP** ✱.
+
+**2. Population**
+```
+fertility = 5.0% + 0.3%·crops + 0.3%·hospitals + 0.1%·houses − 0.3%·schools
+            (no 4.0% floor: four schools gave 3.8% and the census followed it)   ✱
+mortality = 2.1% − 0.3%·hospitals (floor 0.2%) + 0.1%·factories (ceiling 4.0%)   ✱ (not 1.1%)
+pop       = min(9999, pop + pop·fertility − pop·mortality)
+```
+Within one person every time (360/360), exact ~72%: the game's integer arithmetic
+carries something the model doesn't (tried: net vs separate, /100 and /10 scaling,
+a carried fraction).
+
+**3. Round score: four parts, each capped at 30, total capped at 100**
+```
+housing  = min(30, round(houses × 500 / (pop/100) / 3))                  ✱ rounded
+gdp      = min(30, round(round_GDP × 100 / (pop/100) / 12))              ✱ rounded
+food     = min(30, round((fishing_boats + crops) × 500 / (pop/100) / 3)) ✱ rounded
+welfare  = schools + hospitals                       # 1 point each
+```
+✱ Each part rounds half up (the summary implied truncation), and `pop` is the census
+**after** this round's growth, in whole hundreds. 353/360 exact; the other 7 are each
+1 point low (all in rounds with a factory plus a school or hospital).
+
+**4. Rebellion**
+- A rebel is **added** if the score fell by more than 10 points, or is below 30.
+- A rebel is **removed** if the score rose by more than 10 points, or is above 70.
+- ✱ **Removal wins** when both hold; with no rebel to remove, nothing happens (no
+  rebel is added either). An added rebel lands on a random square, sometimes one that
+  already has rebels. All non-random cases matched.
+
+**Other facts**
+- Forts cover a **one-square radius**. They protect your own parked boats within one
+  square, and *both* players' moving boats.
+- Weather damage costs 0–101 people for each structure destroyed.
+- **Each island has exactly 29 buildable squares.**
+- The game logic runs as a **20 Hz timer tick**, in this order: weather → fish
+  spawning → pirates → collisions → clock → status display → scoring.
+
+**Bugs that matter to an optimiser**
+- `(boats + crops) × 500` overflows a 16-bit word above **65**, and the food score goes
+  **negative**.
+- Earning more than **255 gold in one round** overflows.
+- A boat can float off the bottom of the screen. Collision "nudge" code can push things
+  across the left and right edges.
+- The scoring delay loops were meant to advance the random number generator but don't.
+  (Relevant to reproducibility: see §6.)
+
+---
+
+## 3. How this differs from Pac-Man
+
+| | Pac-Man | Utopia |
+|---|---|---|
+| **Opponent** | The game itself | Another agent. Head to head is the main mode |
+| **Game length** | Open-ended, until lives run out | Fixed: rounds × seconds, chosen at setup |
+| **Hardware** | Arcade, Z80, 8-bit RAM, tile video RAM | Console, CP1610, **16-bit words**, needs the EXEC/GROM BIOS, BACKTAB (20×12 background cards) plus 8 sprites (MOBs) |
+| **Input** | Hold one of 4 directions | Disc + 12-key keypad + side buttons, **two controllers**, and multi-step input sequences |
+| **One action** | One instruction | Select → move → confirm → check it happened |
+| **Score** | Read a BCD number | Published formula, partly hidden from players on screen |
+| **Randomness** | Deterministic for a seed in lockstep | Weather, fish, pirates and rebel placement are random |
+| **Spatial layer** | Route through a fixed maze | Lay out buildings on 29 squares; chase moving fish on open water |
+| **Strategy depth** | Goal choice turned out to be arithmetic | The economy is arithmetic too, but the opponent isn't |
+
+### 3.1 Three layers, three time scales
+
+Pac-Man's best result was **the model picks the goal and code carries it out**. Utopia
+fits that shape even better, but has a real-time layer that matters a lot.
+
+| Layer | Owner | Cadence | Job |
+|---|---|---|---|
+| **Strategy** | LLM or code | about once a round | What to buy, how much gold to keep in reserve, whether to attack or defend, whether to cooperate against pirates |
+| **Tactics** | code | on events | Where to place each item (fort coverage, rain patterns, hurricane lane), when to switch the cursor between building and fishing, where to put PT boats |
+| **Motor** | code | every tick (20 Hz) | Move the cursor, enter key sequences, steer a boat onto fish, confirm each action took |
+
+**The latency point, plainly.** Strategy can afford seconds. **Fishing can't, and
+fishing is most of the income:** one stopped boat over a school earns up to ~60 gold in
+a 60 s round, against 4 for a factory. Code does the fish-chasing.
+
+**The cursor is shared.** Each second spent steering a boat is a second not spent
+building. Deciding how to split the cursor's time is the interesting tactical problem,
+and Pac-Man has no equivalent.
+
+### 3.2 What carries over from Pac-Man
+
+- The **Lua bridge**: MAME autoboot script ↔ Python over TCP, newline-delimited JSON.
+  Lua does I/O only; Python decodes everything.
+- The three wait mechanisms `block` / `pause` / `realtime`, and the trap that the frame
+  notifier keeps firing while paused.
+- **`AgentRunner`**: triggers, coercion, validation, failure handling, timing.
+- **Out-of-process agents** over the same wire protocol, in any language.
+- **Capability gating**: an agent can't launch until the facts it depends on are
+  verified.
+- The **probe method**: identify addresses by behaviour, cross-run agreement, and
+  controls that rule out confounders.
+- The **recorder** (JSONL with outcomes filled in after the fact) and **`eval`**
+  (bootstrap intervals, required sample size, parallel workers).
+- `runs/` layout, `clean`, `doctor`, `mock-handshake`.
+
+---
+
+## 4. Emulator
+
+| | MAME (`intv`) | jzIntv | FreeIntv (libretro) |
+|---|---|---|---|
+| Accuracy | Adequate, unverified for Utopia | **Reference standard** | Known accuracy problems |
+| Scripting | **Lua: reads RAM, sets inputs, frame-exact** | Debugger only (`-d`): breakpoints, memory inspection, no scripting | libretro API |
+| Video recording | `-aviwrite` / `-mngwrite` built in | Unknown | Through the frontend |
+| Reuse from Pac-Man | **Almost everything** | New bridge needed | New bridge needed |
+| Already installed | 0.289 at `/opt/homebrew/bin/mame` | No | No |
+
+**Decision: MAME.** It passed every step 0 check (§7.1). The jzIntv fallback below
+is kept only in case a later accuracy problem turns up. If MAME runs Utopia wrongly in a way that matters, the right fallback is
+probably a small stdin/stdout or socket shim around jzIntv rather than FreeIntv.
+
+**You need to supply** the Utopia cartridge image plus the Intellivision `exec.bin`
+and `grom.bin` BIOS (MAME's `intv.zip`). Like the Pac-Man ROM, they go in a
+gitignored `roms/` directory.
+
+---
+
+## 5. Head to head
+
+- **One emulator, two agents.** Each agent drives one controller and reads the same
+  state. Agents connect through the out-of-process protocol, so either seat can be any
+  language or model.
+- **Real time is the fair contest.** In lockstep, a slow agent makes *both* players
+  wait, which hides the cost of being slow. `realtime` at `--speed 1.0`, as in
+  Pac-Man.
+- **Swap seats.** The islands aren't identical (the hurricanes start in the upper
+  left, which is nearer Player 1), so every pairing plays both sides.
+- **What each agent may see.** RAM shows everything: both treasuries, the census, and
+  last round's score, which human players only see by pressing a button. Decide whether
+  an agent gets the opponent's hidden state. That makes a natural "perfect
+  information" against "player's-eye view" experiment.
+- **Measures:** win rate and Elo across a round-robin, plus score against a fixed
+  opponent (do-nothing, and the ColecoVision-style computer player if we can get one)
+  as a single-agent number.
+
+---
+
+## 6. Watching and recording
+
+> **As built in step 7 (§7.8):** a window is the default for `play` (realtime, 1×);
+> `--headless` for speed; `--lockstep --speed N` to watch a game fast without changing
+> it; `--record out.mp4 [--speedup N]`; `replay RUN --speed N`; `render RUN --speedup N`.
+> **Realtime matches replay identically**, so every MP4 is rendered after the match.
+> The sketch below is the original plan.
+
+Video is **opt-in**. Evaluation games produce no video; a person asks for it per match.
+There are three viewing modes, chosen by flag when a match starts:
+
+| Mode | Flag (sketch) | What happens | Cost to the match |
+|---|---|---|---|
+| **Headless** (default) | none | MAME runs with `-video none`. Fastest; used for evaluation | None |
+| **Watch live** | `--watch` | MAME opens a visible window at `--speed 1.0`, so a person can watch the two agents play as it happens | Little or none: drawing a window at 60 fps is cheap. Verify it doesn't slow the match (step 0) |
+| **Record** | `--record out.mp4` | Produces an MP4 of the match. Can be combined with `--watch` | Depends on method, below |
+
+Watching live needs real time, which head to head already uses (§5). Optionally the
+window can show each agent's current goal as on-screen text through MAME's Lua
+rendering, so a viewer sees what each side is trying to do.
+
+**The input log is always kept**, whatever the mode: every input for both
+controllers, with its frame number. It's tiny, and the recorder does most of this
+already. That keeps the MP4 option open **after** the fact: any match, including a
+headless evaluation game that turns out to be interesting, can be rendered later.
+
+**How an MP4 gets made**
+
+1. **Render afterwards (preferred).** Replay the input log through the bridge **in
+   lockstep** with `-aviwrite`, then convert with `ffmpeg` and optionally draw each
+   agent's goal and plan as text over the video, the way the Pac-Man decision records
+   already capture them. This keeps recording costs out of the live match, where
+   timing is part of the contest, and works for any past match.
+2. **Record live (fallback).** Run the live match with `-aviwrite`. Needed only if
+   replay drifts (below). Measure how much it slows emulation; if it slows the match,
+   record only showcase games this way, never evaluation games.
+
+**What rendering afterwards depends on:** replay matches the live game only if the
+game's randomness is fully determined by the inputs and their frame timing. The
+disassembly notes a random number generator updated from timing loops, and the
+Intellivision EXEC may seed from somewhere else. **Test this in the spike.** If replay
+drifts, rendering afterwards is unavailable and `--record` has to mean live capture,
+decided before the match starts.
+
+MAME's own `-record` `.inp` files are another option, but it is unverified whether they
+capture inputs that Lua sets through ioport fields.
+
+---
+
+## 7. Build order
+
+Each step has a concrete definition of done, as in the Pac-Man project.
+
+0. **Spike: choose the emulator.**
+   - MAME boots Utopia.
+   - Lua can read CP1610 memory, and we know whether that is `read_u16` and how the
+     addresses map.
+   - Both controllers' disc, keypad and side buttons can be bound and driven from Lua.
+   - A visible MAME window at `--speed 1.0` runs at full speed with the bridge
+     attached (watch live), and headless with `-video none` works too.
+   - `-aviwrite` produces a watchable file, and we know how much it slows emulation.
+   - Replaying a logged input stream reproduces the same game.
+
+   **Done; all passed.** Results in §7.1.
+
+1. **Port the bridge and the two-player handshake.** Each controller moves its own
+   cursor, and RAM change tallies prove emulation is running.
+
+   **Done; passed.** Results in §7.2.
+2. **Game state machine:** title → setup (enter rounds and seconds by keypad) →
+   round → end-of-round freeze → game over.
+
+   **Done; passed.** Results in §7.3.
+3. **RAM map:**
+   - Gold, census, last score and total score for each player; round number and timer.
+   - Then decode BACKTAB to get each island's 29 squares and what is on them.
+   - Then the MOBs: cursors, boats, fish, pirates, clouds, storms.
+   - Check Zbiciak's "Utopia Revealed!" thread first for real addresses (§9).
+
+   **Done; passed.** Results in §7.4.
+4. **Action layer:**
+   - `build(item, square)` and `launch(boat)` as verified macros: input sequence,
+     wait for the tick, confirm in RAM or BACKTAB, report the outcome.
+   - `take_boat` / `anchor`, and a `steer_to(point)` primitive.
+   - Measure the minimum timing between inputs, and whether disc and keypad inputs
+     interfere.
+
+   **Done; passed.** Results in §7.5.
+5. **Economy model:** the §2.4 formulas in code, unit-tested against end-of-round
+   results read from RAM. This is the arithmetic every agent above the baselines uses.
+
+   **Done; passed.** Results in §7.6.
+6. **Baseline ladder:**
+   - `idle` (never acts)
+   - `random-buyer`
+   - `fixed-build-order` (the manual's tips: housing early, then a factory, a fishing
+     boat in round 1, hospitals late)
+   - `fisher` (one boat, chases fish the whole time, builds only between catches)
+   - `greedy` (one-round lookahead on the economy model)
+
+   **Done; passed.** Results in §7.7.
+7. **Match harness:** two seats, seat swapping, a match report, and the three viewing
+   modes from §6: headless by default, `--watch` for a live window, `--record` for an
+   MP4. Plus a `render <match>` command that turns any past match's input log into an
+   MP4.
+
+   **Done; passed.** Results in §7.8.
+8. **Strategy rungs:**
+   - A code-only planner with multi-round lookahead on the economy model. **Build it
+     first; it is the control.**
+   - Then LLM strategists over the same tactics and motor layers: Claude models, Jev,
+     local Ollama models.
+9. **Tournament:** round-robin, Elo, confidence intervals, sample sizes from the
+   measured variance.
+
+### 7.1 Step 0 results (2026-10-14, MAME 0.289)
+
+Scripts are in `spike/`: `driver.lua` replays a frame-stamped input schedule, takes
+snapshots and hashes RAM; `run.sh` launches MAME with it; `probe_api.lua` and
+`probe_mem.lua` list the API surface; `tile.sh` tiles snapshots for viewing.
+
+| Check | Result |
+|---|---|
+| ROMs | `roms/Utopia_1981_Mattel.bin` (CRC `f9e0789e`) and `roms/intv.zip` (from archive.org's `emularity_bios_v1`); `mame -verifyroms intv` says good. Launch with `mame intv -rompath roms -cart roms/Utopia_1981_Mattel.bin` |
+| Boots | Title → Enter → "TERM OF OFFICE" → digits + Enter → "TURN LENGTH" → digits + Enter → the islands. 10 rounds × 30 s worked |
+| Memory | `manager.machine.devices[":maincpu"].spaces["program"]:read_u16(addr)` takes the **CP1610 word address directly** (no ×2). Verified against EXEC at `$1000` and the cartridge at `$5000`. 16-bit RAM (`$0200–$035F`) round-trips; 8-bit scratchpad (`$0100–$01EF`) keeps only the low byte |
+| Controllers | Ports `:iopt_left_ctrl:handctrl:*` and `:iopt_right_ctrl:handctrl:*`, each with `DISC_DG` (16 directions: "Up", "Up-Up-Right", …), `KEYPAD` ("0"–"9", "Clear", "Enter", "Upper", "Lower-Left", "Lower-Right"). **Trap:** the disc defaults to *Analog* emulation, which ignores the digital fields; set each `OPTIONS` field's `user_value = 0` first. Both cursors then move independently |
+| Watch live | Visible window (`-video bgfx -window -speed 1.0`) with the Lua driver attached ran at **100.00%** and produced exactly the same game state as headless |
+| Headless | `-video none -nothrottle` runs at **~45× real time** |
+| `-aviwrite` | Works headless and costs little (~35× real time). Uncompressed: **~575 MB per 70 s**, so delete after converting. `ffmpeg` → H.264 MP4 took ~1 s, 1.8 MB. MAME writes 188×240, so the render step must stretch to 4:3 |
+| Replay | **Deterministic.** The same schedule gives identical RAM hashes at every checkpoint across two headless runs, an `-aviwrite` run and a live-window run. So MP4s can be rendered after the fact from the input log (§6) |
+
+**Findings that change the plan**
+- **The game is deterministic from power-on.** No hidden seed: identical inputs on
+  identical frames give the identical game, weather and all. Randomness comes only
+  from input timing. Shifting the title-screen Enter by **one frame** changed the game
+  within a second. So the input log must record exact frame numbers, and evaluation
+  can choose the "seed" deliberately (e.g. vary the frame of the title Enter) to get
+  reproducible but varied games, which real time alone wouldn't give.
+- A one-frame shift of a later key press changed nothing, consistent with the game
+  polling input on its 20 Hz tick (every 3 frames). Worth confirming in step 4.
+- ~~Builds need no Enter~~ **Wrong; corrected in step 3**: a build needs Enter. Gold is always on screen (§2.2 updated).
+
+### 7.2 Step 1 results (2026-10-14)
+
+Built as a uv project, stdlib only: `mame/bridge.lua`, and `src/agentic_utopia/`
+with `config`, `cli` and `mame/{protocol,bridge,launcher,handshake,mock}`. 19 tests.
+
+```
+uv run utopia-agent doctor
+uv run utopia-agent mock-handshake                      # no MAME
+uv run utopia-agent handshake                           # watch live: window, realtime, 1.0x
+uv run utopia-agent handshake --headless --mechanism block --speed 0   # fast
+```
+
+The handshake types setup on the left keypad (10 rounds × 30 s), then alternates idle
+phases with phases holding one disc (L right, R left, L down, R up), sampling RAM
+every game tick. Words that move only with one side's disc prove that controller
+moves its own cursor. **Passed** both headless/lockstep and live/realtime.
+
+**Changes from the Pac-Man bridge**
+- Two sides (`L`, `R`), each with a held disc direction and one pulsed key at a time.
+  Actions stay flat for the Lua parser: `l_disc`, `r_disc`, `l_press`, `r_press`.
+- Frames come from `screen:frame_number()`, not a Lua counter, which falls behind in
+  `realtime` because frames keep passing while Lua waits.
+- **Every input change comes back frame-stamped** in the state packets and is written
+  to `runs/<id>/inputs.jsonl`: the replay log §6 relies on.
+- Port 8901 (Pac-Man uses 8900), so both projects can run at once.
+- `snap` packet saves a PNG to `runs/<id>/snap/`.
+
+**Leads for step 3** (cursor positions, not yet verified):
+`$032F` / `$0330` = left cursor X / Y, `$0337` / `$0338` = right cursor X / Y. The
+coordinate looks like the high byte of an 8.8 fixed-point word (left X went
+`0x2a`→`0x44` moving right; right Y went `0x1c`→`0x08` moving up).
+
+**Still to check** (step 7): that a log recorded in `realtime` replays to the same
+game. Step 0 proved replay for scheduled inputs; realtime applies an action
+between frames whenever it lands, which should be equivalent but is unproven.
+
+### 7.3 Step 2 results (2026-10-14)
+
+`tools/record_ram.py` recorded all of RAM every game tick through whole games
+(2 × 30 s and 3 × 45 s). Labelling samples by decoded screen text, then searching
+for words that track those labels, gave every stage from a handful of words:
+
+| Address | Meaning | Values seen |
+|---|---|---|
+| `$018F` | Rounds chosen at setup | 0 until the rounds entry is confirmed |
+| `$0190` | Turn length (s) | 0 until round 1 starts, a frame before the timer loads |
+| `$018D` | Seconds left | setting → 1; stays 1 through the pause |
+| `$018C` | 20 Hz tick within the second | 0–19 in play; frozen at 0 in the pause |
+| `$018E` | Rounds completed | increments the moment a round ends |
+| `$0191` | Flag | `0x4F` during setup, `1` at game over, else 0 (meanings inferred from timing) |
+| `$028F–$0294` | BACKTAB row 7, cols 7–12 | spell "UTOPIA" on the title; tells title from boot |
+
+Also verified: **BACKTAB decodes to the on-screen text** (bit 11 = GRAM graphic;
+otherwise bits 3–10 = GROM card, ASCII − 32). The islands are GRAM cards, which is
+where step 3 will look for the 29 squares.
+
+**Built:** `game/memory_map.py`, `game/screen.py` (BACKTAB text), `game/machine.py`
+(`GameView` + `GameMachine`, stages BOOT → TITLE → SETUP_ROUNDS → SETUP_SECONDS →
+ROUND ↔ PAUSE → GAME_OVER, emitting `round_started` / `round_ended` / `game_over`),
+`game/setup.py` (closed-loop setup: waits for each screen, types, confirms, checks RAM
+took the number), and `utopia-agent phases`. 45 tests, including the machine run over
+both real recordings.
+
+**One stage needs history.** "Timer 1, tick 0, a round done" is the pause, but it is
+also the first tick of a round's last second. The machine enters PAUSE only when
+`$018E` increments.
+
+**The seed is a setup parameter.** `--seed` is the frame on which Enter is pressed
+on the title. It's the game's first input, so it fixes everything random that
+follows (§7.1).
+
+| Run | Result |
+|---|---|
+| 2 × 30 s, headless lockstep | PASS: rounds 30.08 / 30.05 s, pauses 3.48 s |
+| 11 × 30 s (two-digit rounds) | PASS |
+| 1 × 120 s (three-digit seconds) | PASS |
+| 2 × 30 s, window realtime | PASS |
+
+**Oddity:** 2 of 16 rounds ran 12 frames (0.2 s) long. Cause unknown; the timer
+probably holds briefly during some event. Harmless for the state machine.
+
+### 7.4 Step 3 results (2026-10-14)
+
+Found by recording scripted games (`tools/record_ram.py --script`,
+`tools/scripts/economy.txt`, `tools/boats.py`) and matching RAM against on-screen
+ground truth: the side-button displays, the end-of-round SCORES / TOTALS screens and
+annotated snapshots. Confirmed by `tools/survey.py`, which steers each cursor onto
+every one of its 29 squares and plants crops: **29/29 built per island, cursor rule
+58/58**. "Utopia Revealed!" still unread: Chrome needed a browser choice, and probing
+answered everything.
+
+**Per player** (8-bit RAM, 16-bit values little-endian; left first, then right)
+
+| | Left | Right | Checked against |
+|---|---|---|---|
+| Gold (16-bit) | `$016B` | `$016D` | status line |
+| Census (16-bit) | `$0165` | `$0167` | Lower-Left button; starts 1000 |
+| Total score (16-bit) | `$015D` | `$015F` | Upper button, TOTALS screen |
+| Last round's score | `$0161` | `$0162` | Lower-Right button, SCORES screen |
+| Selected item (`0x14` = none) | `$0189` | `$018A` | key press → Enter |
+| Count of item *n* | `$016F + 2(n−1)` | `$0170 + 2(n−1)` | every build |
+
+**The map.** The islands are exactly BACKTAB's GRAM cells, 29 each (coast included,
+all buildable). A square's card number is what's on it: 0 or 19–32 = empty land,
+1–6 = that building, 7 = rebels. Boats at anchor are cards 8 (PT) and 9 (fishing)
+on water cells; the card's colour gives the owner (dark green = left, red = right).
+
+**Moving objects.** Eight 8-word records at `$031D` (one per sprite): attribute, type,
+X, Y (8.8 fixed point), velocity, flags. Fixed slots by role:
+
+| Slots | Type | Object |
+|---|---|---|
+| 0–1 | `$5D08` / `$5D11` | rain cloud / storm (tropical storm vs hurricane not yet told apart) |
+| 2–3 | `$5CB5` / `$5CBC` / `$5CD3` | cursor / **controlled** fishing boat / **controlled** PT boat |
+| 4–5 | `$5CFB` (`$5CEB` briefly) | pirate ship (`$5CEB` unidentified, perhaps sinking) |
+| 6–7 | `$5CF2` | school of fish |
+
+A boat is a sprite only while its owner steers it, in that player's cursor slot;
+anchored, it's a background card again.
+
+**Built:** `game/memory_map.py` (all of the above), `game/state.py` (`decode(words)` →
+players, islands square by square, anchored boats with owners, moving objects,
+cursors), and `UTOPIA_BRIDGE_RANGES` so bridge.lua ships `$0100–$01EF` and
+`$0200–$035F` with every state packet. In realtime with full decoding every frame
+the largest gap between packets was 2 frames. 53 tests.
+
+**Economy observations for step 5:** income matched the formula where checked
+(fishing boat: +1; flat +10). Round scores seen: one house + one fishing boat at
+census 1000 scored 35 (the §2.4 formula gives about 32), so the second-hand
+formulas need step 5's check.
+
+**Not mapped yet:** storms vs hurricanes, the `$5CEB` object, crop ageing, forts'
+coverage, rebels as a count (they're visible as card 7), and whether a boat over fish
+shows in RAM.
+
+### 7.5 Step 4 results (2026-10-14)
+
+**Input timing**, measured with `tools/measure_keys.py` and `tools/measure_motion.py`
+(lockstep, frame-exact; `tools/experiment.py` is the harness):
+
+| Question | Answer |
+|---|---|
+| Shortest key press | ≤3 frames never registers; 4–5 depend on the 20 Hz tick phase; **≥6 always** (27/27). Macros use 8 |
+| Key while the disc is held | **Ignored** (150 of 160 failed): the keypad and disc share lines. Release the disc first |
+| Gap after releasing the disc | **None needed**: release and key in the same packet works |
+| Item key → Enter gap | Any (0–8 frames all worked) |
+| Digit while an item is selected | **Clears the selection** (every digit). Pressing the selected key again also clears it |
+| Cursor speed | **0.3125 px/frame in all 16 directions** (true 16-way); starts ~7 frames after the disc; coasts ~0.94 px |
+| Cursor range | Whole playfield for both players: X 8–160, Y 8–96 (it can hover over the other island) |
+| Boat speed | ~0.19 px/frame (both kinds); boats can't enter land |
+
+**Built:** `game/rules.py` (costs, keys, harbour cells), `motor/steer.py` (nearest of 16
+headings, hysteresis, early release), `motor/commands.py` (`Build`, `Launch`,
+`BuyRebels`, `TakeBoat`, `Anchor`, `SteerTo`), `motor/actuator.py` (a queue per side,
+merged into one packet). Each command checks preconditions, drives the inputs under
+the rules above, and confirms in RAM: a build by the count rising *and* the square
+showing the building; a launch by the count; rebels by gold and a new rebel square on
+the opponent's island; boats by the cursor slot's type. Prechecks fail without input
+unless `attempt_anyway`, which exists to show the game refuses too.
+
+**`utopia-agent actions`**: both players at once run 24 commands, 9 of them expected
+failures (occupied square, opponent's square, too little gold, full harbour; some
+attempted anyway). **All 24 as expected, both headless/lockstep and live/realtime.**
+Builds take 1.4–2.8 s (mostly steering); a launch 0.3–0.6 s.
+
+**Found along the way**
+- Rebels land on a random square of the opponent's island, and **destroy what was
+  there** (one run landed on the left player's housing).
+- The game refuses building on the opponent's island, on an occupied square and
+  without enough gold, exactly as the prechecks assume.
+
+**Tests:** 69, including the macros run against a small simulated game that follows
+the measured rules.
+
+### 7.6 Step 5 results (2026-10-14)
+
+`tools/economy_data.py` plays randomised build programs (each side buys whatever its
+randomly weighted list wants next, on random free squares, through the step 4
+macros) and records every round end: the state 6 frames before the round ends
+(**the game scores on the frame the round ends**, so a snapshot at the event is
+already after scoring), the state 20 frames after the pause ends (gold and census
+land a few frames into the next round), and the gold earned during the round.
+240 rounds (12 games) to fit, 120 more (6 games, new seeds) held out.
+
+| Formula | Fitted (240) | Held out (120) | Corrections to the disassembly summary |
+|---|---|---|---|
+| Income | 240 exact | 120 exact | none |
+| Population | 170 exact, 240 within 1 | 90 exact, 120 within 1 | base mortality **2.1%** not 1.1%; **no 4.0% fertility floor** |
+| Round score | 234 exact (6 are −1) | 119 exact (1 is −1) | parts **rounded half up**; census **after** growth; GDP **includes gold earned in the round** |
+| Rebellion | all deterministic cases | — | **removal takes priority** when both conditions hold |
+
+The model counts what is **on the map** (squares, anchored boats), not the RAM
+counts table, which doesn't drop when rebels or weather destroy a building.
+
+The first score seen in step 3 (35, where the summary's formula said 32) is now a
+test: one house and one fishing boat round to 17 + 1 + 17 = 35.
+
+**Built:** `game/economy.py` (`Holdings`, `income`, `population`, `round_score`,
+`rebellion`, `end_of_round`) and 9 tests over the 240-round fixture. 78 tests in all.
+
+**Left open:** the ±1 in population and the occasional −1 in the score (the game's
+exact integer arithmetic); the overflow bugs (implemented as the disassembly says,
+unverified and far outside reachable play); weather damage to the census.
+
+### 7.7 Step 6 results (2026-10-14)
+
+**Fishing, measured first** (`tools/measure_fish.py`): a boat stopped about 3 px
+from a school (just to its left) earns **1 gold every ~158 frames (≈2.6 s)**, not
+the manual's 1 per second. Fish move at 0.09–0.19 px/frame, about boat speed, and
+sometimes jump elsewhere. **A pirate that reaches a fishing boat sinks it**: the
+cursor slot shows type `$5CE4` (now decoded as `sinking_boat`), then the cursor
+reappears at its start with the boat gone. A boat can also wander onto the status
+line (row 11), where it **can't be anchored**; `Anchor` now steers back up first.
+
+**Built**
+- `agents/base.py`: an `Agent` is asked for its next motor command whenever its side
+  is idle in a round, with an `Observation` (state, round, timer, setup). Long
+  behaviours are long-running commands with a stop condition, so agents never need
+  per-frame control.
+- `motor.commands.ChaseFish`: follows the nearest school, stops alongside, flees any
+  pirate within 20 px, ends on the agent's stop condition or when the boat is lost.
+- `agents/baselines.py`: `idle`, `random-buyer`, `fixed-build-order`, `fisher`,
+  `greedy` (one-round lookahead on the step 5 model). All build on the free square
+  nearest the cursor (random-buyer: a random one), since steering is most of a build.
+- `play.py` and `utopia-agent play --left A --right B`: one match, every command
+  logged with its outcome; `utopia-agent agents` lists them.
+
+**First matches** (10 × 30 s, seed 400, one game each, headless; left score first)
+
+| Left | Right | Score | Notes |
+|---|---|---|---|
+| greedy | idle | 486–0 | 11 builds, no failures |
+| random-buyer | idle | 436–0 | |
+| fixed-build-order | idle | 413–0 | slow: housing + boat leaves 15 gold and 11 income a round |
+| fisher | idle | 466–0 | |
+| random-buyer | fixed-build-order | 444–377 | |
+| fixed-build-order | fisher | 399–467 | |
+| fisher | greedy | 513–493 | 412–490 before the anchoring fix |
+| greedy | fixed-build-order | 490–361 | |
+| random-buyer | greedy | 391–490 | |
+| fisher | random-buyer | 490–441 | one boat lost to a pirate, replaced |
+
+Every baseline beats idle, and greedy and fisher beat the rest. **These are single
+games on one seed and seat**, so they show the agents work, not a ranking; seat
+swapping, many seeds and confidence intervals are step 7. A realtime match in a
+window (greedy vs fisher, 3 × 30 s) ran cleanly: 142–142.
+
+**Idle scores 0 every round** and its island fills with rebels: below 30 adds a
+rebel each round.
+
+**Tests:** 90, including the agents' decisions from hand-built states.
+
+### 7.8 Step 7 results (2026-10-14)
+
+**Realtime replay, the question everything hung on.** `bridge.lua` gained a replay
+mode (`UTOPIA_BRIDGE_REPLAY`): every input field is set from a match's
+`inputs.jsonl` on the frame it was logged, and Python only watches. Matches now save
+RAM checkpoints (a fingerprint every 30 frames) to compare against.
+- Lockstep matches replayed identically at once.
+- **Realtime matches first diverged** (RAM differed from frame 420, right after the
+  title Enter). Shifting every logged input one frame earlier made the replay
+  identical. Cause: in realtime, inputs applied while waiting run on MAME's UI update
+  tick, where the screen's frame counter already reads one more than the frame the
+  input lands on. **Fix in `bridge.lua`:** inputs applied from the realtime wait are
+  stamped `frame − 1`.
+- After the fix, realtime matches replay identically, headless (85/85 checkpoints)
+  and in a window (77/77, 267 inputs), as do lockstep games watched at 4× (699/699).
+
+**Seeds.** Adjacent title-Enter frames sometimes give the *same* game (402 = 403,
+407 = 408; 11 distinct games from 13 frames), so series seeds are spaced 5 apart.
+
+**Built**
+- `play` gains `--lockstep`, `--speed N`, `--record OUT.mp4`, `--speedup N`. Realtime
+  at a speed other than 1× prints a warning: each agent's thinking costs that many
+  times more game frames.
+- `replay RUN [--speed N] [--headless]`: plays a past match back in a window at any
+  speed, and reports whether it was the same game.
+- `render RUN [--speedup N] [-o OUT]`: replays headless with `-aviwrite`, converts with
+  ffmpeg to 960×720 (4:3) H.264, sped up with `setpts`, with a **subtitle track of each
+  agent's commands** from the command log, then deletes the AVI. A 78 s realtime match
+  became a 19 s, 0.7 MB video at 4×.
+- `series A B [--seeds K] [--realtime]`: each seed played twice with seats swapped;
+  writes `series.json` and `report.txt` (record, mean score, mean margin with a ~95%
+  interval, which seat won).
+
+**Streaming render (added after the step).** A 30 × 60 s game took ~13½ minutes to
+render and ~18 GB of scratch disk, because `-aviwrite` writes MAME's uncompressed
+video (~575 MB a game-minute) before ffmpeg starts. A pipe doesn't work (MAME patches
+the AVI header at the end; ffmpeg can't read the placeholder from a stream). Instead
+`bridge.lua` records in 1800-frame segments (`UTOPIA_BRIDGE_SEGMENT_FRAMES`, via
+`video:begin_recording`/`end_recording`); Python converts each finished segment in
+parallel and deletes it, holding the lockstep replay if more than 4 are waiting, then
+joins the chunks without re-encoding. **Each segment after the first opens with a
+repeat of the previous one's last frame** (measured against a continuous recording:
+dropping it makes all 4565 frames equal), so it is trimmed. Same game: **78 s, at
+most ~500 MB scratch**, replay identical.
+
+**Round logs for graphs.** Every match's `result.json` records, per round and side,
+the round score, total, gold and census; from step 7 on it also records holdings
+(buildings, boats, rebels on the map). Anything finer can be recovered from any past
+match by replaying it, since replays are exact.
+
+**First series:** greedy vs fisher, 5 seeds × both seats, 10 × 30 s, lockstep:
+**greedy 8–2**, mean margin +69 points (~95% interval +25 to +113). The left seat won
+7 of 10, a first hint of the seat asymmetry §5 expected; step 9 should measure it
+properly.
+
+**Decisions taken** (proposed before the step, accepted with "do it"): code-only series
+run in lockstep; evaluation games are 10 × 30 s; agents keep full RAM visibility;
+out-of-process agents wait for step 8.
+
+**Tests:** 96.
+
+---
+
+## 8. Concerns and risks
+
+**Emulator and input**
+- **MAME's accuracy on Utopia is unknown.** jzIntv is the trusted reference, and MAME
+  may get timing or behaviour subtly wrong. If our scores don't match the published
+  formula, the emulator is a suspect, not just our decoder.
+- **Controller input may alias.** The Intellivision controller reports the disc and
+  keypad on shared lines, so pressing a key while touching the disc can read as a
+  different input. That's why the motor layer sends one input at a time.
+- **The game's timing for inputs is unknown.** It may drop a key pressed too soon after
+  another, or need the key released first. Pac-Man already taught that inputs have to
+  be re-applied every frame. Expect similar surprises.
+- **16-bit memory.** The CP1610 is word-addressed, and parts of the memory map are only
+  8 or 10 bits wide. Pac-Man's `read_u8` assumptions won't carry over unchanged.
+
+**Measurement**
+- **Real time destroys reproducibility, but only through the agents.** The emulator
+  and game are deterministic (§7.1), so the only variation is *when* agents act. A
+  real-time agent's timing jitter will still diverge games within seconds, so the
+  same starting point won't give the same game twice. Separating two agents will take
+  many more games than Pac-Man's 100–250 per arm. Throughput is bounded by real time:
+  a 15 × 60 s game is ~16 minutes, so **short games (e.g. 10 rounds × 30 s) for
+  evaluation** and long ones for showcase.
+- **Seat asymmetry** (hurricanes start in the upper left) could pass for a skill
+  difference. Swapping seats is mandatory, not optional.
+- **The economy is published, so a code planner may be very hard to beat.** The
+  Pac-Man result, where the code control won, could repeat here more strongly. That is
+  a legitimate finding, not a failure. The LLM's best chance is probably in the
+  adversarial and cooperative parts (rebels, harbour blocking, joint pirate defence),
+  not the build order.
+
+**Facts**
+- **Some sources disagree.** The ColecoVision manual describes a computer opponent and
+  side-button behaviour that may not exist on Intellivision. The 1981 keyboard page and
+  the ColecoVision manual give different orders for a build. Everything gets verified
+  in the emulator, not taken from the page.
+- **The disassembly numbers are second-hand.** They come from a blog summary of a forum
+  thread. They should be checked against the RAM before the economy model trusts them.
+- **Overflow bugs** (food above 65 crops plus boats, income above 255) are real
+  boundaries an optimiser could stumble into, or exploit deliberately. Decide which we
+  allow.
+
+**Practical**
+- **Legal and ROM supply.** The cartridge and BIOS are copyrighted and not
+  distributed. Same arrangement as Pac-Man.
+- **Pac-Man isn't finished.** This project should take what has stabilised there
+  rather than chase it. Fixes made in one project won't reach the other automatically
+  until something is extracted into a shared library.
+
+---
+
+## 9. Open questions
+
+- **Opponents:** is the main event LLM vs LLM, or is each agent scored against fixed
+  baselines with head to head as the showcase?
+- **Game length** for evaluation, against the default 15 × 60 s for showcase games?
+- **Information:** may an agent see the opponent's gold, census and score from RAM?
+- **Streaming:** is a local MAME window enough for watching live, or will matches
+  ever need streaming to other people (e.g. Twitch, a shared screen)?
+- **Models in scope:** which Claude models, Jev, which local Ollama models?
+- **Overflow bugs:** allowed to exploit, or out of bounds?
+- **The ColecoVision port's computer opponent:** worth running as a separate baseline
+  in MAME's ColecoVision driver? It's a different game build, so its results wouldn't
+  be directly comparable.
+- **"Utopia Revealed!" thread:** it returned HTTP 402 to automated fetching. Read it in
+  a browser for RAM addresses before probing from scratch.
+
+---
+
+## 10. Sources
+
+**Game and rules**
+- [Utopia (1981 video game) — Wikipedia](https://en.wikipedia.org/wiki/Utopia_(1981_video_game))
+- [Utopia instructions — Blue Sky Rangers / Intellivision history](https://history.blueskyrangers.com/instructions/utopia.html): costs and hazards; its key mapping is for a PC keyboard re-release
+- [Utopia manual, ColecoVision release by Team Pixelboy (PDF) — cvaddict.com](https://cvaddict.com/manuals/utopia.pdf): the keypad layout, setup, tips and hazards
+- [INTV Funhouse — Utopia](http://www.intvfunhouse.com/games/utop.php)
+- [BRIEF: Utopia (1981) — zeitgame](https://zeitgame.net/brief-utopia-1981/)
+- [Internet Archive — Intellivision: Utopia](https://archive.org/details/intv_Utopia_1981_Mattel)
+- [Don Daglow — Wikipedia](https://en.wikipedia.org/wiki/Don_Daglow)
+
+**Disassembly and scoring**
+- [Utopia's Secrets Revealed — Intellivision Revolution (2012)](https://intellivisionrevolution.wordpress.com/2012/05/06/utopias-secrets-revealed/): the formulas in §2.4
+- [Utopia Revealed! — AtariAge Intellivision Programming forum](https://forums.atariage.com/topic/197259-utopia-revealed/): Joe Zbiciak's original thread; not yet read in full
+
+**Emulators**
+- [jzIntv — Spatula City (Joe Zbiciak)](http://spatula-city.org/~im14u2c/intv/)
+- [Introducing jzIntv's Debugger — Intellivision Wiki](https://wiki.intellivision.us/index.php/Introducing_jzIntv's_Debugger)
+- [Intellivision emulators — Emulation General Wiki](https://emulation.gametechwiki.com/index.php/Intellivision_emulators)
+- [FreeIntv — SourceForge](https://sourceforge.net/projects/freeintv/)
+
+**Sibling project**
+- [`../agentic-pac-man`](../agentic-pac-man): `ARCHITECTURE.md`, `AGENT-LADDER.md` and `DESIGN.md`

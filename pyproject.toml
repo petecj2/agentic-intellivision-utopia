@@ -1,0 +1,25 @@
+[project]
+name = "agentic-utopia"
+version = "0.1.0"
+description = "Agents that play Intellivision Utopia head to head in MAME"
+authors = [
+    { name = "Pete Johnson", email = "374976+petecj2@users.noreply.github.com" }
+]
+requires-python = ">=3.13"
+
+# Deliberately empty through the bridge steps, as in agentic-pac-man: if the
+# handshake fails, the failure is the bridge and not an install.
+dependencies = []
+
+[project.scripts]
+utopia-agent = "agentic_utopia.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

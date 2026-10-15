@@ -1,0 +1,47 @@
+# Step 3 scenario (a build is item key, then Enter): both players build and launch boats; side buttons pressed often.
+# 3 rounds x 45 s, seed 400 via record_ram's fixed setup: round 1 starts ~606,
+# round 2 ~3519, round 3 ~6432.
+#
+# Round 1
+650 L disc Up 20          # onto land (as in step 0)
+700 L press 6             # housing, 60
+720 L press Enter       # confirm
+760 R press 2             # factory, 40 (red cursor starts on land)
+780 R press Enter       # confirm
+820 L press 9             # fishing boat, 25
+840 L press Enter       # confirm
+880 R press 8             # PT boat, 40
+900 R press Enter       # confirm
+# side buttons, every 5 s, staggered so only one display is up at a time
+1000 L press Upper
+1300 L press Lower-Left
+1600 L press Lower-Right
+1150 R press Upper
+1450 R press Lower-Left
+1750 R press Lower-Right
+# Round 2
+3600 L disc Right 15
+3640 L press 3            # crops, 3
+3660 L press Enter       # confirm
+3700 R disc Left 15
+3740 R press 4            # school, 35
+3760 R press Enter       # confirm
+3900 L press Upper
+4200 L press Lower-Left
+4500 L press Lower-Right
+4050 R press Upper
+4350 R press Lower-Left
+4650 R press Lower-Right
+# Round 3
+6500 L disc Down 15
+6540 L press 3            # crops
+6560 L press Enter       # confirm
+6600 R disc Down 15
+6640 R press 3            # crops
+6660 R press Enter       # confirm
+6800 L press Upper
+7100 L press Lower-Left
+7400 L press Lower-Right
+6950 R press Upper
+7250 R press Lower-Left
+7550 R press Lower-Right

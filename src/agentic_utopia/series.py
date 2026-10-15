@@ -1,0 +1,126 @@
+"""Step 7: a series between two agents, every seed played from both seats.
+
+The islands aren't identical (hurricanes start top left, nearer the left player),
+so a fair comparison plays each seed twice with the seats swapped. A seed is the
+frame Enter is pressed on the title screen, which fixes everything random in the
+game (step 0), so the two games of a pair start from the same conditions.
+"""
+
+from __future__ import annotations
+
+import json
+import statistics
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .agents.baselines import REGISTRY
+from .config import BridgeConfig
+from .game.memory_map import watch_addresses
+from .game.state import RAM_RANGES
+from .mame.session import mame_session
+from .play import MatchResult, run_match, write_artifacts
+
+
+@dataclass
+class SeriesGame:
+    seed: int
+    left: str
+    right: str
+    final: dict[str, int]
+    run_dir: str
+    error: str | None = None
+
+    def score_of(self, agent: str) -> int:
+        return self.final["L"] if self.left == agent else self.final["R"]
+
+    def margin_for(self, agent: str) -> int:
+        """Agent's score minus the opponent's."""
+        mine = self.score_of(agent)
+        theirs = self.final["R"] if self.left == agent else self.final["L"]
+        return mine - theirs
+
+
+@dataclass
+class SeriesReport:
+    a: str
+    b: str
+    rounds: int
+    seconds: int
+    mechanism: str
+    games: list[SeriesGame] = field(default_factory=list)
+
+    def record(self, agent: str) -> dict[str, int]:
+        w = d = l = 0
+        for g in self.games:
+            if g.error:
+                continue
+            m = g.margin_for(agent)
+            w, d, l = w + (m > 0), d + (m == 0), l + (m < 0)
+        return {"wins": w, "draws": d, "losses": l}
+
+    def margins(self, agent: str) -> list[int]:
+        return [g.margin_for(agent) for g in self.games if not g.error]
+
+    def seat_record(self) -> dict[str, int]:
+        """Across all games, which seat won: tells whether the left seat is favoured."""
+        out = {"L": 0, "R": 0, "draw": 0}
+        for g in self.games:
+            if g.error:
+                continue
+            out["draw" if g.final["L"] == g.final["R"] else ("L" if g.final["L"] > g.final["R"] else "R")] += 1
+        return out
+
+    def summary(self) -> dict:
+        ma = self.margins(self.a)
+        return {
+            "a": self.a, "b": self.b, "rounds": self.rounds, "seconds": self.seconds, "mechanism": self.mechanism,
+            "games": len(self.games), "errors": sum(1 for g in self.games if g.error),
+            "record": {self.a: self.record(self.a), self.b: self.record(self.b)},
+            "mean_score": {x: statistics.mean([g.score_of(x) for g in self.games if not g.error] or [0]) for x in (self.a, self.b)},
+            "mean_margin": {self.a: statistics.mean(ma) if ma else 0,
+                            "sd": statistics.stdev(ma) if len(ma) > 1 else 0},
+            "seats": self.seat_record(),
+        }
+
+    def to_dict(self) -> dict:
+        return {"summary": self.summary(), "games": [g.__dict__ for g in self.games]}
+
+    def text(self) -> str:
+        s = self.summary()
+        ra, rb = s["record"][self.a], s["record"][self.b]
+        n = len(self.margins(self.a))
+        se = s["mean_margin"]["sd"] / n ** 0.5 if n > 1 else 0
+        lines = [
+            f"{self.a} vs {self.b}: {s['games']} games ({s['games'] // 2} seeds x both seats), "
+            f"{self.rounds} x {self.seconds}s, {self.mechanism}",
+            f"  {self.a:<18} {ra['wins']}W {ra['draws']}D {ra['losses']}L   mean score {s['mean_score'][self.a]:.1f}",
+            f"  {self.b:<18} {rb['wins']}W {rb['draws']}D {rb['losses']}L   mean score {s['mean_score'][self.b]:.1f}",
+            f"  margin for {self.a}: {s['mean_margin'][self.a]:+.1f} per game (sd {s['mean_margin']['sd']:.1f}, "
+            f"~95% interval {s['mean_margin'][self.a] - 1.96 * se:+.1f} to {s['mean_margin'][self.a] + 1.96 * se:+.1f})",
+            f"  seats: left won {s['seats']['L']}, right won {s['seats']['R']}, draws {s['seats']['draw']}",
+        ]
+        if s["errors"]:
+            lines.append(f"  {s['errors']} games ended in an error; see their run directories")
+        return "\n".join(lines)
+
+
+def run_series(a: str, b: str, seeds: list[int], *, rounds: int, seconds: int, realtime: bool,
+               series_dir: Path, on_game=None) -> SeriesReport:
+    mechanism = "realtime" if realtime else "lockstep"
+    report = SeriesReport(a, b, rounds, seconds, mechanism)
+    for seed in seeds:
+        for left, right in ((a, b), (b, a)):
+            run_dir = series_dir / f"seed{seed}-{left}-vs-{right}"
+            cfg = (BridgeConfig(port=0, mechanism="realtime", speed=1.0, window=False) if realtime
+                   else BridgeConfig(port=0, mechanism="block", speed=0, window=False))
+            with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
+                result: MatchResult = run_match(server, REGISTRY[left](), REGISTRY[right](),
+                                                rounds=rounds, seconds=seconds, seed=seed)
+            write_artifacts(result, run_dir)
+            game = SeriesGame(seed, left, right, result.final or {"L": 0, "R": 0}, str(run_dir), result.error)
+            report.games.append(game)
+            if on_game:
+                on_game(game)
+    (series_dir / "series.json").write_text(json.dumps(report.to_dict(), indent=1) + "\n")
+    (series_dir / "report.txt").write_text(report.text() + "\n")
+    return report
