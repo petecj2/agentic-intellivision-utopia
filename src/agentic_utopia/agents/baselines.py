@@ -200,11 +200,13 @@ def _register_more() -> None:
     """Agents defined in other modules (imported late: they import this one)."""
     from .haiku import HaikuStrategist
     from .haiku_memory import HaikuMemory
+    from .haiku_memory2 import HaikuMemory2
     from .planner import Planner
 
     REGISTRY[Planner.name] = Planner
     REGISTRY[HaikuStrategist.name] = HaikuStrategist
     REGISTRY[HaikuMemory.name] = HaikuMemory
+    REGISTRY[HaikuMemory2.name] = HaikuMemory2
 
 
 _register_more()

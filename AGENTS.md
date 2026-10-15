@@ -10,11 +10,12 @@ uv run utopia-agent play --left greedy --right fisher     # one match, live wind
 uv run utopia-agent series greedy fisher --seeds 5        # both seats, several seeds
 ```
 
-Eight agents: five code **baselines** (build step 6); the **code-planner** (step
+Nine agents: five code **baselines** (build step 6); the **code-planner** (step
 8a), which looks ahead to the end of the game and is the comparison point for the LLM
-strategists; and two LLM strategists built on Claude Haiku 5.5 (step 8b): **haiku**,
-and **haiku-memory**, which also remembers within a game and keeps a playbook of
-lessons across games. Any of them, or an agent written in another language, can also play from
+strategists; and three LLM strategists built on Claude Haiku 5.5 (step 8b): **haiku**;
+**haiku-memory**, which also remembers within a game and keeps a playbook of lessons
+across games; and **haiku-memory-2**, which splits that memory into measured facts,
+its own rules and similar past rounds. Any of them, or an agent written in another language, can also play from
 another process (section 6).
 
 ---
@@ -402,21 +403,62 @@ flowchart TD
   couldn't leave its harbour); that playbook is archived in
   `agent_memory/archive/`.
 
+### haiku-memory-2
+
+**haiku-memory with its memory split by kind, after MongoDB Agent Engine's
+[memory types](https://www.mongodb.com/docs/agentengine/add-features/memory-types/):
+facts measured by code, rules written by Haiku that cite them, and the most similar
+rounds from its earlier games at every decision.**
+
+```mermaid
+flowchart TD
+    A[Game starts] --> B["System prompt: rules of the game +<br/>facts.json (measured by code) +<br/>rules.md (Haiku's rules, citing facts)"]
+    B --> C["Each round: find the 3 most similar rounds<br/>from earlier games in rounds.jsonl<br/>(one per game)"]
+    C --> D["The round's state + those rounds<br/>(situation, what it did, what came of it)<br/>join the game's conversation"]
+    D --> E[Haiku plans the round; carried out as haiku's plan]
+    E --> F{Game over?}
+    F -- no --> C
+    F -- yes --> G["Code appends every round to rounds.jsonl<br/>and the game to games.jsonl,<br/>then recomputes facts.json"]
+    G --> H["Reflection: rewrite rules.md,<br/>every rule citing facts by label"]
+```
+
+| Memory | Agent Engine type | File | Written by |
+|---|---|---|---|
+| the game so far | short-term | (the conversation) | the game |
+| what is true: fishing gold a round, crop deaths, second-house timing and results, seat records | semantic | `facts.json` | **code**, after each game |
+| how to play | procedural | `rules.md` | Haiku's reflection |
+| what happened in each past round | episodic | `rounds.jsonl` | code, after each game |
+| the game's rules | taxonomic | the system prompt | fixed |
+
+- **Why split them:** haiku-memory's single playbook mixed numbers and rules, and
+  Haiku rewrote both every game: it misquoted its own record (seat counts adding up
+  to 21 of 20 games). Here the numbers are computed, so they can't drift, and a rule
+  cites `[fishing.per_round]` instead of restating "4.1 gold".
+- **Similar rounds:** situations are compared on round (as a share of the game),
+  houses, food, gold, factories, the score gap and the opponent's houses. Each comes
+  with what it did (bought, fished, what fishing earned), the round's score against
+  the opponent's, and whether that game was won. This is memory for the decision at
+  hand, not only general lessons.
+- **Citations are checked:** the notes count each reflection's citations and list
+  any label that isn't a real fact.
+- Files in `agent_memory/haiku-memory-2/` (`UTOPIA_HAIKU_MEMORY2_DIR` to move them);
+  games run one after another, like haiku-memory.
+
 ---
 
 ## 4. Side by side
 
-| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku | haiku-memory |
-|---|---|---|---|---|---|---|---|---|
-| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far |
-| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought | as haiku |
-| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
-| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds |
-| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to | when it chooses to |
-| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to | yes, when it chooses to |
-| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
-| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island |
-| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists |
+| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku | haiku-memory | haiku-memory-2 |
+|---|---|---|---|---|---|---|---|---|---|
+| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far | as haiku, plus measured facts, its own rules and similar past rounds |
+| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought | as haiku | as haiku |
+| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
+| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds | yes, and similar rounds from earlier games |
+| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to | when it chooses to | when it chooses to |
+| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to |
+| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
+| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island |
+| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists | a rule can still misread the fact it cites |
 
 ---
 
@@ -458,8 +500,17 @@ seeds 500–545, after the fishing fix):
 |---|---|---|---|---|---|---|
 | haiku | **14–6** | 538.6 (519.5) | **+19.1** | +5.3 to +33.0 | 45 | $0.08 |
 | haiku-memory | 14–6 | 535.6 (524.6) | +11.1 | −6.3 to +28.4 | 38 | $0.11 |
+| haiku-memory-2 | **17–3** | 555.2 (523.5) | **+31.8** | +15.2 to +48.3 | 41 | $0.10 |
 
-Plain haiku now beats the code-planner with an interval clear of zero; the margin is
+haiku-memory-2 did best, and **got better as it went**: +21.2 a game over its first
+10 games, +42.3 over the last 10 (plain haiku on the same games: +22.5, then +15.8).
+Paired game by game against plain haiku it was ahead in 14 of 20, +12.6 a game, but
+that interval (−8.2 to +33.4) still includes zero. Its rules cited facts 12 times per
+reflection, never a made-up label, though one rule ("follow the planner by default")
+runs against the fact it cites (games departing from the planner more often did
+better).
+
+Plain haiku beats the code-planner with an interval clear of zero; the margin is
 fishing, the one thing it does that the planner doesn't. Memory didn't add to that:
 its playbook settled down (20 versions, no lesson reversed, every lesson tagged with
 its evidence) but it fished a little less. Before the fix (seeds 400–420, 10 games

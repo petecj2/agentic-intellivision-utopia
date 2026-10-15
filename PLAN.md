@@ -939,3 +939,11 @@ from the bug.
 Haiku now beats the code-planner reliably, by fishing. Memory gave a steady, evidence-
 tagged playbook (20 versions, nothing reversed; it does misquote some ledger numbers,
 e.g. seat counts adding to 21 games) but no extra score.
+
+**haiku-memory-2** (`agents/haiku_memory2.py`): memory split by kind after MongoDB
+Agent Engine's memory types: facts computed by code (`facts.json`, semantic), Haiku's
+rules citing them by label (`rules.md`, procedural), and every round recorded
+(`rounds.jsonl`, episodic), with the 3 most similar past rounds added to each
+decision. Same seeds: **17–3, +31.8 a game (+15.2 to +48.3)**, $0.10; +21.2 over its
+first 10 games and +42.3 over the last 10. Paired against plain haiku: ahead in 14 of
+20, +12.6 a game, interval −8.2 to +33.4, so better is likely but not yet shown.

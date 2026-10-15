@@ -123,10 +123,12 @@ class HaikuMemory(HaikuStrategist):
         suggestion, predicted = P.plan_round(sim, rounds_left, depth=depth)
         score_if_nothing = P.score_and_next(sim)[0]
         message = round_message(obs, suggestion, obs.me.total_score + predicted, score_if_nothing, history=[])
+        message += self._round_context(obs)
         note = {"round": obs.round, "suggestion": list(suggestion), "predicted_total": obs.me.total_score + predicted,
                 "playbook_version": self.playbook_version}
         self.round_log[obs.round] = {"round": obs.round, "gold_start": obs.me.gold, "holdings_start": self._holdings(obs),
-                                     "spent": 0, "bought": [], "suggestion": list(suggestion)}
+                                     "spent": 0, "bought": [], "suggestion": list(suggestion),
+                                     **self._round_features(obs)}
         # Append-only: earlier turns are never edited, so cache and thinking stay valid.
         self.conversation.append({"role": "user", "content": message})
         t0 = time.monotonic()
@@ -163,6 +165,14 @@ class HaikuMemory(HaikuStrategist):
         self.round_log[obs.round].update(plan=plan, reason=note["reason"])
         return note
 
+    def _round_context(self, obs: Observation) -> str:
+        """Extra memory for this round's message (subclasses)."""
+        return ""
+
+    def _round_features(self, obs: Observation) -> dict:
+        """Extra fields recorded for this round (subclasses)."""
+        return {}
+
     def on_result(self, command) -> None:
         """Count what actually got bought, for the fishing-gold arithmetic."""
         what = command.describe()
@@ -196,13 +206,7 @@ class HaikuMemory(HaikuStrategist):
     def finish(self, final: dict) -> None:
         if not self.round_log:
             return
-        last = max(self.round_log)
-        rec = self.round_log[last]
-        if "score" not in rec:  # the final round: its score is the final total minus the rest
-            mine = final.get(self.side, 0)
-            theirs = final.get("R" if self.side == "L" else "L", 0)
-            rec["score"] = mine - sum(r.get("score", 0) for r in self.round_log.values() if r is not rec)
-            rec["opponent_score"] = theirs - sum(r.get("opponent_score", 0) or 0 for r in self.round_log.values() if r is not rec)
+        self._close_final_round(final)
         record = self._game_record(final)
         games = self._load_ledger() + [self._game_summary(final)]
         self._append_ledger(games[-1])
@@ -234,6 +238,15 @@ class HaikuMemory(HaikuStrategist):
             note["error"] = f"{type(exc).__name__}: {exc}"
         self.spent += note.get("cost", 0.0)
         self.notes.append(note)
+
+    def _close_final_round(self, final: dict) -> None:
+        """The final round's score is the final total minus the rest (no next round reports it)."""
+        rec = self.round_log[max(self.round_log)]
+        if "score" not in rec:
+            mine = final.get(self.side, 0)
+            theirs = final.get("R" if self.side == "L" else "L", 0)
+            rec["score"] = mine - sum(r.get("score", 0) for r in self.round_log.values() if r is not rec)
+            rec["opponent_score"] = theirs - sum(r.get("opponent_score", 0) or 0 for r in self.round_log.values() if r is not rec)
 
     def _game_record(self, final: dict) -> str:
         me = final.get(self.side, 0)
