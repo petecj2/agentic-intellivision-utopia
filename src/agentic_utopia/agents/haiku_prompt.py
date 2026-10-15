@@ -91,8 +91,8 @@ Real time keeps running while you think, so a quick decision leaves more of the 
 # What you can see
 
 Each round you get: the round number and how many remain, your gold, census, last round's score and total score, \
-what is on your island, and what is visible of your opponent: their gold and their island (buildings, crops, rebels, boats). \
-You cannot see your opponent's score or census, as a human player couldn't.
+what is on your island, and what is visible of your opponent: their gold, their last round's score and total (shown on \
+every end-of-round screen), and their island (buildings, crops, rebels, boats). You cannot see your opponent's census.
 
 You also get **the code planner's suggestion**: the purchases an economic simulator recommends for this round, with the final total \
 it predicts if you follow its plan to the end of the game. The simulator uses the exact formulas above and is very strong \

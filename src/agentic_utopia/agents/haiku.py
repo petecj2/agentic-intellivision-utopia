@@ -72,9 +72,9 @@ def round_message(obs: Observation, suggestion: tuple[str, ...], predicted_total
         f"{'' if my_boat or harbour_free(obs) else ' (harbour blocked)'}.",
         f"If you buy nothing this round, this round's score will be about {score_if_nothing}.",
         "",
-        f"OPPONENT ({'right' if obs.side == 'L' else 'left'} island): gold {them.gold}"
-        + (f", census {them.census:,}, total score {them.total_score}" if them.census is not None else
-           "; score and census hidden") + ".",
+        f"OPPONENT ({'right' if obs.side == 'L' else 'left'} island): gold {them.gold}, "
+        f"last round's score {them.last_score}, total score {them.total_score}"
+        + (f", census {them.census:,}" if them.census is not None else "; census hidden") + ".",
         f"Their island: {their_island}. Fishing boat: {'yes' if their_boat else 'no'}.",
         "",
         f"CODE PLANNER'S SUGGESTION for this round: buy {list(suggestion) or 'nothing (save)'}; "

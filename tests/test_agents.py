@@ -32,7 +32,7 @@ def make(cls):
 
 
 def test_registry_has_every_agent():
-    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "code-planner", "haiku"}
+    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "code-planner", "haiku", "haiku-memory"}
 
 
 def test_idle_never_acts():
@@ -124,7 +124,9 @@ def test_player_view_hides_only_the_opponents_private_numbers():
     me, them = seen.players["L"], seen.players["R"]
     assert me == st.players["L"]                                   # own numbers: side buttons
     assert them.gold == st.players["R"].gold                       # on screen for both
-    assert them.census is None and them.total_score is None and them.last_score is None
+    assert them.census is None                                     # side buttons are private
+    assert them.total_score == st.players["R"].total_score         # SCORES / TOTALS screens
+    assert them.last_score == st.players["R"].last_score
     assert set(them.counts.values()) == {None} and them.selected is None
     assert seen.islands == st.islands and seen.boats == st.boats   # the whole map is visible
     assert seen.objects == st.objects

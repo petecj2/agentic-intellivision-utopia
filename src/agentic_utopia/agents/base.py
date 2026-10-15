@@ -36,9 +36,9 @@ class Observation:
 
 #: What an agent may see. "full": everything decoded from RAM. "player": what a
 #: human player could see, i.e. the whole screen (both islands, boats, fish, pirates,
-#: both players' gold, the clock) plus their OWN score, last round's score and census
-#: (the side buttons), but not the opponent's score, census, last score, building
-#: counts or selected item. The motor commands always see everything: they are the
+#: both players' gold, the clock), their OWN census (side buttons), and BOTH players'
+#: last-round scores and totals, which the end-of-round SCORES and TOTALS screens show
+#: everyone. Hidden: the opponent's census, building counts and selected item. The motor commands always see everything: they are the
 #: player's hands and eyes confirming a building appeared, not decisions.
 VIEWS = ("full", "player")
 
@@ -47,8 +47,7 @@ def player_view(state: GameState, side: str) -> GameState:
     """``state`` as the player on ``side`` could see it (see VIEWS)."""
     other = "R" if side == "L" else "L"
     them = state.players[other]
-    hidden = replace(them, census=None, total_score=None, last_score=None,
-                     counts={k: None for k in them.counts}, selected=None)
+    hidden = replace(them, census=None, counts={k: None for k in them.counts}, selected=None)
     return replace(state, players={side: state.players[side], other: hidden})
 
 

@@ -116,7 +116,7 @@ def test_realtime_does_nothing_until_the_answer_arrives():
 def test_round_message_shows_the_planner_and_hides_the_opponents_score():
     st = player_view(state(gold=77), "L")
     text = round_message(obs(st, rnd=3), ("housing", "crops"), 528, 45, [])
-    assert "Round 3 of 10" in text and "gold 77" in text and "score and census hidden" in text
+    assert "Round 3 of 10" in text and "gold 77" in text and "census hidden" in text and "total score" in text
     assert "buy ['housing', 'crops']" in text and "528" in text
 
 
