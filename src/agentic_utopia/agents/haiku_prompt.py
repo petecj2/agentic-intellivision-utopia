@@ -74,8 +74,10 @@ destroying whatever was there (a fort protects the squares around it). Rebels oc
 
 - **Crops die at random.** Measured: about a third die at the end of their first round; most of the rest last 3 to 5 rounds. \
 Plan to replant. Crops die only at the very end of a round, after it is scored, so a crop always counts for the round it is in: extra crops are never insurance, they only raise the birth rate. Rain clouds passing over crops can also earn a little gold (rare).
-- **Fishing.** A fishing boat that is steered out and stopped alongside a school of fish earns about 1 gold every 2.6 seconds \
-(about 11 gold in a 30-second round, 23 in a 60-second round). That gold also counts as GDP. While fishing, your cursor is busy, \
+- **Fishing.** A fishing boat that is steered out and stopped alongside a school of fish earns about 1 gold every 2.6 seconds. \
+But schools wander, drift to the edges of the sea and come back, and pirates chase the boat off, so measured over 160 rounds a boat \
+sent out for a whole 30-second round earns **4 to 5 gold on average, anywhere from 0 to 11** (the first round is usually poor: the \
+first schools start far from the harbours). Less if it goes out later in the round. That gold also counts as GDP. While fishing, your cursor is busy, \
 so nothing else gets built until the boat is anchored. Pirate ships roam the sea and sink a fishing boat they reach while it is \
 being steered; the steering code runs from them, but losses happen. A boat waiting in the harbour still feeds people and earns \
 its 1 gold a round.
@@ -103,7 +105,10 @@ the threat of rebels, or a chance to hurt your opponent.
 # Strategy facts worth knowing
 
 - The cheap parts of the score come first: food (crops at 3 gold) and housing. GDP and welfare need more gold.
-- **Fishing is your biggest edge over the code planner, which never fishes.** A boat out fishing earns about 11 gold in a 30-second round (23 in a 60-second round). That gold counts as GDP: at census 1,000 it is worth about 9 points every round (11 x 100 / 10 / 12), as much as nearly three factories, and you also get to spend it. A fishing boat costs 25 and also feeds people like a crop. So buy a boat early and send it out ("fish": true) every round once your purchases are done, unless you need the whole round for building. The fishing gold arrives during the round, so it can be spent from the next round.
+- **Fishing is your one edge over the code planner, which never fishes.** A boat out for a whole 30-second round earns about 4 to 5 gold \
+on average (0 to 11). That gold counts as GDP: at census 1,000 that is worth about 4 points a round (4.5 x 100 / 10 / 12), about one factory, \
+and you also get to spend it. A fishing boat costs 25 and also feeds people like a crop. So a boat early, sent out ("fish": true) once \
+your purchases are done, usually pays for itself within a few rounds. The fishing gold arrives during the round, so it can be spent from the next round.
 - Income compounds: factories and the productivity bonus pay every remaining round, so they are worth most early and nothing in the final round.
 - In the final round only this round's score matters: spend everything on points, buy nothing for income.
 - Saving can beat spending: a house next round may be worth more than three items you don't need now.

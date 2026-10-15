@@ -16,6 +16,7 @@ Input rules, all measured in step 4 (PLAN.md section 7.5):
 
 from __future__ import annotations
 
+import math
 from collections.abc import Generator
 from dataclasses import dataclass, field
 
@@ -23,7 +24,7 @@ from ..game import memory_map as mm
 from ..game.rules import BOATS, BUILDINGS, COSTS, HARBOUR, KEYS, cell_centre
 from ..game.state import GameState
 from ..mame.protocol import NO_DISC
-from . import steer
+from . import steer, water
 
 PRESS_FRAMES = 8
 #: Frames to wait for the game to react to a key before calling it a failure.
@@ -360,8 +361,10 @@ class ChaseFish(Command):
     Measured in step 6: fishing pays 1 gold about every 158 frames while the boat
     sits ~3 px from the school (the boat a little to its left); fish move about as
     fast as a boat (0.09-0.19 px/frame) and sometimes jump elsewhere; a pirate that
-    reaches the boat sinks it. So: aim 3 px left of the nearest fish, stop when
-    there, and run from any pirate within ``flee_within`` pixels.
+    reaches the boat sinks it. So: aim 3 px left of the fish nearest by water, sail
+    round the islands to it (motor/water.py; straight at it, the right seat's boat
+    never left its harbour), stop when there, and run from any pirate within
+    ``flee_within`` pixels, never into land.
 
     Runs until ``stop(state)`` is true (succeeded), or the boat is lost (failed).
     """
@@ -373,6 +376,21 @@ class ChaseFish(Command):
 
     def describe(self) -> str:
         return "chase fish"
+
+    @staticmethod
+    def _flee(boat, threat, land) -> str:
+        """The direction most directly away from the pirate that isn't into land."""
+        away = math.atan2(boat[1] - threat[1], boat[0] - threat[0])
+        best, best_score = steer.best_direction(boat[0] - threat[0], boat[1] - threat[1]), -2.0
+        for name, heading in steer.HEADINGS.items():
+            a = math.radians(heading)
+            dx, dy = math.cos(a), -math.sin(a)  # headings are compass-style: 90 = up, y grows down
+            if not water.clear(boat, (boat[0] + 8 * dx, boat[1] + 8 * dy), land):
+                continue
+            score = math.cos(math.atan2(dy, dx) - away)
+            if score > best_score:
+                best, best_score = name, score
+        return best
 
     def run(self):
         io = yield {}
@@ -390,19 +408,25 @@ class ChaseFish(Command):
             if self.stop is not None and self.stop(state):
                 self.detail["gold_end"] = self._player(state).gold
                 return
-            bx, by = cur.x88 / 256, cur.y88 / 256
+            boat = (cur.x88 / 256, cur.y88 / 256)
+            land = water.land_cells(state)
             want = NO_DISC
             pirates = [(o.x88 / 256, o.y88 / 256) for o in state.of_kind("pirate")]
-            threat = min(pirates, key=lambda p: (p[0] - bx) ** 2 + (p[1] - by) ** 2, default=None)
-            if threat and ((threat[0] - bx) ** 2 + (threat[1] - by) ** 2) ** 0.5 < self.flee_within:
-                want = steer.best_direction(bx - threat[0], by - threat[1])
+            threat = min(pirates, key=lambda p: math.dist(p, boat), default=None)
+            if threat and math.dist(threat, boat) < self.flee_within:
+                want = self._flee(boat, threat, land)
             else:
-                fish = state.of_kind("fish")
-                if fish:
-                    f = min(fish, key=lambda o: (o.x88 / 256 - bx) ** 2 + (o.y88 / 256 - by) ** 2)
-                    tx, ty = f.x88 / 256 + self.aim_offset, min(f.y88 / 256, LOWEST_ANCHOR_Y)
-                    if ((tx - bx) ** 2 + (ty - by) ** 2) ** 0.5 > self.close_enough:
-                        want = steer.best_direction(tx - bx, ty - by)
+                # The school nearest by water, not as the crow flies: islands are in the way.
+                # Schools also drift past the sea's edges; aim for the nearest point a boat can reach.
+                aims = [water.clamp_to_sea(o.x88 / 256 + self.aim_offset, o.y88 / 256)
+                        for o in state.of_kind("fish")]
+                aims = [(water.route_length(boat, a, land), a) for a in aims]
+                aims = [(d, a) for d, a in aims if d < math.inf]
+                if aims:
+                    d, aim = min(aims)
+                    if d > self.close_enough:
+                        way = water.next_waypoint(boat, aim, land) or aim
+                        want = steer.best_direction(way[0] - boat[0], way[1] - boat[1])
             if want != held:
                 held = want
                 io = yield {"disc": want}

@@ -10,10 +10,11 @@ uv run utopia-agent play --left greedy --right fisher     # one match, live wind
 uv run utopia-agent series greedy fisher --seeds 5        # both seats, several seeds
 ```
 
-Seven agents: five code **baselines** (build step 6); the **code-planner** (step
+Eight agents: five code **baselines** (build step 6); the **code-planner** (step
 8a), which looks ahead to the end of the game and is the comparison point for the LLM
-strategists; and **haiku** (step 8b), the first LLM strategist, built on Claude Haiku
-5.5. Any of them, or an agent written in another language, can also play from
+strategists; and two LLM strategists built on Claude Haiku 5.5 (step 8b): **haiku**,
+and **haiku-memory**, which also remembers within a game and keeps a playbook of
+lessons across games. Any of them, or an agent written in another language, can also play from
 another process (section 6).
 
 ---
@@ -67,8 +68,9 @@ ends simply carries on when the next round starts.
 **By default agents get a player's-eye view** (`--view player`): everything on
 screen (both islands, boats, fish, pirates, clouds, the clock, and both players'
 gold, which the status line always shows) plus their **own** score, last round's
-score and census, which a player gets from the side buttons. The opponent's score,
-census, last round's score, building counts and selected item are blanked.
+score and census, which a player gets from the side buttons, and the opponent's last
+round's score and total, which every end-of-round SCORES and TOTALS screen shows for
+both players. The opponent's census, building counts and selected item are blanked.
 `--view full` shows agents everything decoded from RAM instead.
 
 For every agent so far the two views give **identical games** (planner vs greedy:
@@ -89,7 +91,7 @@ Each of these is a command that checks its own preconditions first and reports
 | `TakeBoat(cell)` | steer the cursor onto an anchored boat and press 0 to take control |
 | `Anchor()` | press 0 to let go of the boat (steers it up off the status line first if needed) |
 | `SteerTo(x, y)` | move the cursor, or the boat it carries, to a point |
-| `ChaseFish(stop=…)` | follow the nearest school of fish, stop alongside it, flee pirates; ends when `stop(state)` is true or the boat is lost |
+| `ChaseFish(stop=…)` | sail round the islands to the school of fish nearest by water, stop alongside it, flee pirates; ends when `stop(state)` is true or the boat is lost |
 
 A precheck failure (not enough gold, an occupied square, a full harbour) presses
 nothing at all.
@@ -210,9 +212,18 @@ flowchart TD
 
 - **Fishing pays about 1 gold every 2.6 seconds** while the boat sits alongside a
   school (measured, PLAN.md §7.7; the manual says 1 a second).
-- `ChaseFish` aims 3 pixels left of the nearest school, stops within 2.5 pixels,
-  **runs from any pirate within 20 pixels**, and won't aim below row 10, where a boat
-  can't be anchored.
+- `ChaseFish` aims 3 pixels left of the school **nearest by water**, stops within
+  2.5 pixels, **runs from any pirate within 20 pixels** (never into land), and won't
+  aim past the edges of the sea or below row 10, where a boat can't be anchored.
+- **It sails round the islands** (`motor/water.py`: straight if the line is clear of
+  land, otherwise the shortest path over water cells). Until step 8b it steered
+  straight at the fish, and the right island's harbour opens only upwards and along
+  the screen edge: from the right seat, a boat aimed at fish to its lower left pushed
+  into the coast and never left. Measured with a probe fishing whole rounds from the
+  right seat, seed 400: 0 gold in 6 rounds before, 54 after. Over 160 probe rounds
+  (both seats, 4 seeds), a boat out for a whole 30-second round now averages **4.5
+  gold** (0 to 11): schools wander, drift to the edges and come back, and pirates
+  chase the boat off.
 - "Fish alongside" means a school within 6 pixels of the boat: the fisher never
   leaves a catch to go and build.
 - **A pirate that reaches the boat sinks it.** The fisher then buys a replacement
@@ -326,12 +337,13 @@ flowchart TD
   short state summary each round: its own gold, census and scores, both islands, the
   opponent's gold, its last few rounds, and the code-planner's suggestion with the
   final total it predicts.
-- **What it sees:** the player's-eye view, not the opponent's score or census.
+- **What it sees:** the player's-eye view: the opponent's gold, scores and island, not their census.
 - **What it answers:** JSON (structured output): an ordered `buy` list, `rebels`
   (0–2), `fish` (true/false) and a one-line `reason` shown in the logs.
-- **Its edge over the code-planner:** fishing (about 1 gold every 2.6 s alongside a
-  school, worth about 9 GDP points a 30-second round at census 1,000) and rebels,
-  neither of which the code-planner uses. PT boats aren't available to it yet.
+- **Its edge over the code-planner:** fishing (4–5 gold in a 30-second round on
+  average, about 4 GDP points at census 1,000, plus the gold to spend) and rebels,
+  neither of which the code-planner uses. (The prompt said 11 gold a round until the
+  fishing fix; measured, fishing from the right seat earned almost nothing then.) PT boats aren't available to it yet.
 - **Timing is real.** It decides in a background thread: in realtime its seat does
   nothing until the answer arrives (4 s on average in its first game), but it never
   holds up the other seat. In lockstep the game waits for it.
@@ -342,21 +354,69 @@ flowchart TD
   economy, and its departures can be worse as well as better. Thinking time costs
   game time in realtime.
 
+### haiku-memory
+
+**The haiku strategist with memory: each game is one continuing conversation, and
+after every game it rewrites a playbook of lessons that it reads before the next.**
+
+```mermaid
+flowchart TD
+    A[Game starts] --> B["Load the playbook<br/>(agent_memory/haiku-memory/playbook.md)<br/>into the system prompt, after the rules"]
+    B --> C["Each round: the round's state joins the same<br/>conversation, after every earlier round's<br/>question and Haiku's full answer"]
+    C --> D["Haiku plans the round, seeing its own<br/>past plans and how they scored"]
+    D --> E[Carried out exactly as haiku's plan]
+    E --> F{Game over?}
+    F -- no --> C
+    F -- yes --> G["Code records the game in games.jsonl:<br/>seat, margin, fishing gold a round fished,<br/>rounds departing from the planner"]
+    G --> H["Reflection call: rules + playbook +<br/>every game's line with totals +<br/>its recent changes + this game in detail"]
+    H --> I["Save the new playbook; keep the old<br/>one in history/ and log what changed"]
+```
+
+- **Within a game:** one append-only conversation, cached, so round 10 sees rounds
+  1–9: what it planned, why, and the scores that followed. Nothing earlier is ever
+  edited, which keeps the cache valid.
+- **Across games:** the playbook, at most 500 words, loaded as a second cached system
+  block. Every version is kept in `history/vNNN.md` with the result of the game that
+  produced it, and `changes.md` logs what changed and why. The files are in the
+  project, so they can be read, diffed and committed.
+- **What the reflection sees:** for every round of the game just played, its plan and
+  reason, what was actually bought, how long it fished and **how much gold fishing
+  really earned** (worked out from its gold, not from its own claims), its score and
+  the opponent's, and what the code-planner suggested. Plus a ledger of every game
+  with this playbook, one line each with totals (by seat, fishing gold per round
+  fished, margin when it departs from the planner more or less often), computed by
+  code.
+- **Weighing evidence:** the reflection must weigh all its games, change a lesson
+  only when the record across games supports it, not flip-flop on its recent
+  changes, and tag every lesson with its evidence, e.g. "[6 games: fishing averaged
+  4.2 gold a round fished]". This came out of the first experiment, whose playbook
+  rewrote itself after every single game (fishing became the default at v6 and was
+  demoted at v8).
+- **Games that share a playbook run one after another**, never in parallel, so they
+  don't race on the file. `UTOPIA_HAIKU_MEMORY_DIR` points it at another folder.
+- **A failed reflection keeps the old playbook**; the game still goes in the ledger.
+- **Cost:** about $0.005 a 10-round game, the reflection included.
+- **Weakness:** what it learns is only as good as its evidence. Ten games of random
+  fish, pirates and storms say little, and a wrong lesson costs every later game.
+  Its first playbook learned "fishing is unproven" from a bug (the right seat's boat
+  couldn't leave its harbour); that playbook is archived in
+  `agent_memory/archive/`.
+
 ---
 
 ## 4. Side by side
 
-| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku |
-|---|---|---|---|---|---|---|---|
-| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner |
-| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought |
-| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
-| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast |
-| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to |
-| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to |
-| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet |
-| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold and island |
-| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time |
+| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku | haiku-memory |
+|---|---|---|---|---|---|---|---|---|
+| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far |
+| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought | as haiku |
+| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
+| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds |
+| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to | when it chooses to |
+| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to | yes, when it chooses to |
+| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
+| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island |
+| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists |
 
 ---
 
@@ -390,6 +450,21 @@ planner won **all 20 games**, by **+39.3 points a game** (95% interval +33.1 to
 left): code-planner won **531–524**. Haiku followed the code-planner's suggestion
 for 7 rounds, then bought a boat and fished, winning rounds 9 and 10 by 4 points
 each; it lost the game in round 4, 2 gold short of a house.
+
+**Haiku strategists vs code-planner** (10 seeds × both seats, 10 × 30 s, lockstep,
+seeds 500–545, after the fishing fix):
+
+| Agent | Record | Mean score (code-planner) | Margin | 95% interval | Fishing gold a game | Cost |
+|---|---|---|---|---|---|---|
+| haiku | **14–6** | 538.6 (519.5) | **+19.1** | +5.3 to +33.0 | 45 | $0.08 |
+| haiku-memory | 14–6 | 535.6 (524.6) | +11.1 | −6.3 to +28.4 | 38 | $0.11 |
+
+Plain haiku now beats the code-planner with an interval clear of zero; the margin is
+fishing, the one thing it does that the planner doesn't. Memory didn't add to that:
+its playbook settled down (20 versions, no lesson reversed, every lesson tagged with
+its evidence) but it fished a little less. Before the fix (seeds 400–420, 10 games
+each) haiku was 7–3 (+5.4) and haiku-memory 5–5 (−16.5), with fishing from the right
+seat earning almost nothing.
 
 **Showcase game** (30 rounds × 60 s): greedy beat fisher **2,131–1,594**. Round by
 round in the [graph page](https://claude.ai/artifact/69ttoexCu8jbFzZGRAFxUj).

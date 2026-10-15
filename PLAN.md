@@ -905,3 +905,37 @@ get the player's-eye view.
 
 **Sibling project**
 - [`../agentic-pac-man`](../agentic-pac-man): `ARCHITECTURE.md`, `AGENT-LADDER.md` and `DESIGN.md`
+
+### 7.11 Step 8b: fishing fix, memory, and the Haiku series (2026-10-14)
+
+**The right seat couldn't fish.** Gold accounting on the first memory experiment
+showed boats out for whole rounds earning 0. A probe fishing every round showed why:
+the right harbour (row 4, col 18) opens only upwards and along the screen edge, and
+`ChaseFish` steered straight at the fish, so a boat aimed at fish to its lower left
+pushed into the coast and never left (seed 400: 0 gold in 6 rounds). The left harbour
+happens to open towards open water. **Fix:** `motor/water.py` routes boats over water
+cells (straight if the line is clear of land, else the shortest cell path, taking the
+farthest point in clear sight), picks the school nearest by water, flees pirates
+never into land, and aims within the reachable sea. After: 54 gold in the same 6
+rounds. Over 16 ten-round probes (4 seeds × both seats) a boat out all round averages
+**4.5 gold a 30-second round** (0–11), not the 11 the prompt claimed; the prompt now
+says 4–5. Ignoring schools beyond the edges made no measurable difference (4.6 vs 4.5).
+
+**haiku-memory** (`agents/haiku_memory.py`; AGENTS.md): one conversation per game,
+and a playbook rewritten after each game. The first experiment (seeds 400–420) went
+5–5, and its playbook flip-flopped on single games. Now the code keeps a ledger of
+every game (`games.jsonl`) and the reflection must weigh it, not reverse recent
+changes without stronger evidence, and tag each lesson with its evidence. The first
+playbook is archived (`agent_memory/archive/`): it learned "fishing is unproven"
+from the bug.
+
+**Series after the fix** (vs code-planner, seeds 500–545 × both seats, 10 × 30 s, lockstep):
+
+| Agent | Record | Margin | 95% interval | Fishing gold a game | Cost |
+|---|---|---|---|---|---|
+| haiku | 14–6 | +19.1 | +5.3 to +33.0 | 45 | $0.08 |
+| haiku-memory | 14–6 | +11.1 | −6.3 to +28.4 | 38 | $0.11 |
+
+Haiku now beats the code-planner reliably, by fishing. Memory gave a steady, evidence-
+tagged playbook (20 versions, nothing reversed; it does misquote some ledger numbers,
+e.g. seat counts adding to 21 games) but no extra score.

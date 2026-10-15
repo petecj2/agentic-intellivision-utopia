@@ -11,6 +11,14 @@ its plan and reason, what was actually bought, its score and the opponent's, and
 much gold its fishing really earned) and rewrites the playbook. Every version is
 kept in history/, with what changed and why, so we can see what it learned.
 
+The reflection weighs every game, not just the last one. After each game the code
+(not the model) appends a one-line summary to games.jsonl: seat, result, fishing
+gold per round fished, how often it departed from the code planner or saved
+against its advice. The reflection sees that whole ledger with totals, its own
+recent change log, and the latest game in detail, and is told to change a lesson
+only when the record across games supports it. (The first experiment's playbook
+flip-flopped on single games: fishing became the default at v6 and was demoted at v8.)
+
 Games that share a playbook must be played one after another: the parallel series
 runner would race on the file.
 """
@@ -30,25 +38,35 @@ from .base import Observation
 from .haiku import HaikuStrategist, call_cost, round_message
 from .haiku_prompt import PLAN_SCHEMA, SYSTEM_PROMPT
 
+#: Recent playbook changes shown to the reflection, so it can see its own flip-flops.
+RECENT_CHANGES = 5
+
 MEMORY_DIR = Path(os.environ.get("UTOPIA_HAIKU_MEMORY_DIR", PROJECT_ROOT / "agent_memory" / "haiku-memory"))
 PLAYBOOK_WORDS = 500
 
 EMPTY_PLAYBOOK = "(No lessons yet: this is your first game.)"
 
 REFLECTION_PROMPT = f"""\
-You are reviewing a game of Utopia that you just played, to improve your playbook: the short set of lessons you \
-read before every game. You will get the rules you played under, your current playbook, and the game's record.
+You are reviewing your games of Utopia, to improve your playbook: the short set of lessons you read before every game. \
+You will get the rules you played under, your current playbook, the record of every game you have played with this \
+playbook (one line each, with totals), your recent changes to the playbook, and the game you just played in detail.
 
 Rewrite the playbook so your next games go better:
-- Keep lessons that the evidence supports, fix ones it contradicts, add what this game taught you, drop what proved useless.
-- Prefer lessons backed by numbers you actually saw (for example what your fishing really earned per round, \
-which purchases moved your score, where the opponent pulled ahead).
-- Lessons must be general. Every game's random events differ, so never write facts about a specific game \
-(no "in this game the fish were near the harbour").
-- If the rules' estimates disagree with what you measured, say so: trust your measurements.
+- **Weigh all your games, not just the last one.** One game is an anecdote: fish, pirates, storms, crop deaths and which \
+island you get swing a game by 50 points or more. Change or reverse a lesson only when the record across games supports \
+it, or when you measured that a number in the rules or the playbook is wrong.
+- **Don't flip-flop.** If one of your recent changes made or reversed a lesson, keep it unless the evidence against it is \
+now clearly stronger than the evidence that made you change it.
+- **Tag every lesson with its evidence** in square brackets, from the games record: for example \
+"[6 games: fishing averaged 4.2 gold a round fished]", "[won 3 of 4 games where I saved for the second house]", or \
+"[untested]" for an idea you haven't tried enough.
+- Prefer lessons backed by numbers you actually saw: what fishing really earned, which purchases moved your score, \
+where the opponent pulled ahead.
+- Lessons must be general. Every game's random events differ, so never write facts about a specific game.
+- If the rules' estimates disagree with what you measured over several games, say so: trust your measurements.
 - At most {PLAYBOOK_WORDS} words, as short bullet points under a few headings. Plain Markdown.
 
-Return JSON: "playbook" (the full new playbook) and "changes" (one or two sentences: what changed and why)."""
+Return JSON: "playbook" (the full new playbook) and "changes" (one or two sentences: what changed and why, citing the evidence)."""
 
 REFLECTION_SCHEMA = {
     "type": "object",
@@ -186,6 +204,8 @@ class HaikuMemory(HaikuStrategist):
             rec["score"] = mine - sum(r.get("score", 0) for r in self.round_log.values() if r is not rec)
             rec["opponent_score"] = theirs - sum(r.get("opponent_score", 0) or 0 for r in self.round_log.values() if r is not rec)
         record = self._game_record(final)
+        games = self._load_ledger() + [self._game_summary(final)]
+        self._append_ledger(games[-1])
         note = {"reflection": True, "playbook_version_before": self.playbook_version}
         t0 = time.monotonic()
         try:
@@ -194,7 +214,10 @@ class HaikuMemory(HaikuStrategist):
                 system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
                         {"type": "text", "text": REFLECTION_PROMPT}],
                 messages=[{"role": "user", "content":
-                           f"# Your current playbook\n\n{self.playbook}\n\n# The game you just played\n\n{record}"}],
+                           f"# Your current playbook\n\n{self.playbook}\n\n"
+                           f"# Every game you have played with this playbook\n\n{ledger_table(games)}\n\n"
+                           f"# Your recent changes to the playbook\n\n{self._recent_changes()}\n\n"
+                           f"# The game you just played\n\n{record}"}],
                 output_config={"effort": self.EFFORT, "format": {"type": "json_schema", "schema": REFLECTION_SCHEMA}},
             )
             note.update(latency=round(time.monotonic() - t0, 2), request_id=getattr(response, "_request_id", None),
@@ -230,6 +253,47 @@ class HaikuMemory(HaikuStrategist):
                          f"{rec.get('score', '?')} | {rec.get('opponent_score', '?')} | {rec['suggestion'] or 'save'} |")
         return "\n".join(lines)
 
+    # -- the games ledger: evidence across games, computed by code -----------------------
+
+    @property
+    def ledger_path(self) -> Path:
+        return self.memory_dir / "games.jsonl"
+
+    def _load_ledger(self) -> list[dict]:
+        if not self.ledger_path.exists():
+            return []
+        return [json.loads(line) for line in self.ledger_path.read_text().splitlines() if line.strip()]
+
+    def _append_ledger(self, row: dict) -> None:
+        self.memory_dir.mkdir(parents=True, exist_ok=True)
+        with self.ledger_path.open("a") as f:
+            f.write(json.dumps(row) + "\n")
+
+    def _recent_changes(self) -> str:
+        path = self.memory_dir / "changes.md"
+        lines = path.read_text().splitlines() if path.exists() else []
+        return "\n".join(lines[-RECENT_CHANGES:]) or "(none yet)"
+
+    def _game_summary(self, final: dict) -> dict:
+        """One game in numbers, for the ledger."""
+        me = final.get(self.side, 0)
+        them = final.get("R" if self.side == "L" else "L", 0)
+        recs = [self.round_log[r] for r in sorted(self.round_log)]
+        fished = [r for r in recs if r.get("fished_frames", 0) >= 5 * 60]  # out for 5 s or more
+        planned = [r for r in recs if r.get("plan")]
+        departed = [r for r in planned if sorted(r["plan"]["buy"]) != sorted(r["suggestion"])]
+        saved = [r for r in planned if not r["plan"]["buy"] and r["suggestion"]]
+        return {
+            "game": len(self._load_ledger()) + 1, "playbook_version": self.playbook_version,
+            "seat": "left" if self.side == "L" else "right", "rounds": self.rounds, "seconds": self.seconds,
+            "you": me, "opponent": them, "margin": me - them,
+            "rounds_fished": len(fished), "fishing_gold": sum(r.get("fishing_gold", 0) or 0 for r in fished),
+            "boats_lost": sum(1 for r in recs if r.get("boat_lost")),
+            "rounds_departed": len(departed), "rounds_saved_against_advice": len(saved),
+            "rebels_sent": sum(r["plan"]["rebels"] for r in planned),
+            "fallbacks": len(recs) - len(planned),
+        }
+
     def _save(self, playbook: str, changes: str, final: dict) -> None:
         hist = self.memory_dir / "history"
         hist.mkdir(parents=True, exist_ok=True)
@@ -244,3 +308,37 @@ class HaikuMemory(HaikuStrategist):
             f.write(f"- v{self.playbook_version} ({stamp}, {me}-{them}): {changes}\n")
         self.playbook_path.write_text(playbook + "\n")
         self.playbook = playbook
+
+
+def ledger_table(games: list[dict]) -> str:
+    """Every game as a row, then totals: what the reflection weighs its lessons against."""
+    lines = ["| Game | Playbook | Seat | You | Opponent | Margin | Rounds fished | Fishing gold | Gold a round fished "
+             "| Boats lost | Rounds departing from the planner | Rounds saving against its advice | Rebels sent |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for g in games:
+        per = f"{g['fishing_gold'] / g['rounds_fished']:.1f}" if g["rounds_fished"] else "-"
+        lines.append(f"| {g['game']} | v{g['playbook_version']} | {g['seat']} | {g['you']} | {g['opponent']} | "
+                     f"{g['margin']:+d} | {g['rounds_fished']} | {g['fishing_gold']} | {per} | {g['boats_lost']} | "
+                     f"{g['rounds_departed']} | {g['rounds_saved_against_advice']} | {g['rebels_sent']} |")
+    n = len(games)
+    wins = sum(g["margin"] > 0 for g in games)
+    fished = sum(g["rounds_fished"] for g in games)
+    lines += ["", f"Totals over {n} game{'s' if n != 1 else ''}: won {wins}, lost {sum(g['margin'] < 0 for g in games)}; "
+              f"mean margin {sum(g['margin'] for g in games) / n:+.1f}."]
+    for seat in ("left", "right"):
+        on = [g for g in games if g["seat"] == seat]
+        if on:
+            lines.append(f"- As the {seat} island: {len(on)} games, won {sum(g['margin'] > 0 for g in on)}, "
+                         f"mean margin {sum(g['margin'] for g in on) / len(on):+.1f}.")
+    if fished:
+        lines.append(f"- Fishing: {fished} rounds fished, {sum(g['fishing_gold'] for g in games)} gold, "
+                     f"{sum(g['fishing_gold'] for g in games) / fished:.1f} gold a round fished.")
+    if n >= 4:  # did departing from the planner pay? split at the median
+        cut = sorted(g["rounds_departed"] for g in games)[n // 2]
+        few = [g for g in games if g["rounds_departed"] < cut]
+        many = [g for g in games if g["rounds_departed"] >= cut]
+        if few and many:
+            lines.append(f"- Games departing from the planner in fewer than {cut} rounds: mean margin "
+                         f"{sum(g['margin'] for g in few) / len(few):+.1f} ({len(few)} games); in {cut} or more: "
+                         f"{sum(g['margin'] for g in many) / len(many):+.1f} ({len(many)} games).")
+    return "\n".join(lines)

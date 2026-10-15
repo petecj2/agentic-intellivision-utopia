@@ -99,3 +99,26 @@ def test_a_failed_reflection_keeps_the_old_playbook(tmp_path):
     a.finish({"L": 100, "R": 120})
     assert (tmp_path / "playbook.md").read_text() == "- Old lesson.\n"
     assert "error" in a.notes[-1]
+
+
+def test_the_ledger_carries_evidence_across_games(tmp_path):
+    c = Client()
+    for final in ({"L": 130, "R": 120}, {"L": 100, "R": 125}):
+        a = agent(c, tmp_path)
+        play_three_rounds(a)
+        a.finish(final)
+    rows = [json.loads(line) for line in (tmp_path / "games.jsonl").read_text().splitlines()]
+    assert [r["game"] for r in rows] == [1, 2] and [r["margin"] for r in rows] == [10, -25]
+    assert rows[1]["playbook_version"] == 1 and rows[0]["seat"] == "left"
+    record = c.requests[-1]["messages"][0]["content"]
+    assert "# Every game you have played with this playbook" in record
+    assert "Totals over 2 games: won 1, lost 1; mean margin -7.5." in record
+    assert "- v1 (" in record  # its own recent change log, to see flip-flops
+    assert "Weigh all your games" in c.requests[-1]["system"][1]["text"]
+
+
+def test_a_failed_reflection_still_records_the_game(tmp_path):
+    a = agent(Client(fail_reflection=True), tmp_path)
+    play_three_rounds(a)
+    a.finish({"L": 100, "R": 120})
+    assert json.loads((tmp_path / "games.jsonl").read_text())["margin"] == -20

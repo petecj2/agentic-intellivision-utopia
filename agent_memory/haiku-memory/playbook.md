@@ -1,26 +1,26 @@
-## Economy
-- Housing and food are the cheap score. Buy 2 houses and 2 crops in round 1 if affordable, and buy the second house in round 2 rather than saving for it. In game 5 I saved in round 2 and sat at 45-48 until round 7, while the opponent reached 58-60 by round 4.
-- Crops die fast: about one of two gone by round 3 and most gone within 3-5 rounds. Check the crop count every round and replant at once (3 gold each). Keep food at the cap, using 2 crops at census near 1,000, and add crops as census grows.
-- Fishing is unproven and has failed so far. In game 5 the boat was steered out 23-26s every round and recorded 0 gold for 9 rounds, while costing 25 gold plus cursor time. Do not count fishing gold in plans. Do not buy a boat unless measured fishing gold in a game is clearly above 0.
-- Factories bought in rounds 1-3 pay for the whole game; late factories pay little. Welfare (school or hospital, 1 point each, no cap) is worth buying once housing and food are capped and gold is spare.
+# Utopia playbook (v20)
 
-## Spending and saving
-- Idle gold is wasted score. Saving has hurt in every game (games 4 and 5). Do not save for a house more than one round away.
-- A steady spender beats a saver: in game 1 the spender led by about 13 points.
+## Economy and scoring
+- Food: one boat plus two crops fills the 30-point food cap at census ~1,000. Keep food capped every round, including while saving. [20 games]
+- Crop decay is heavy and irregular. Check food at the start of each round and replace dead crops before anything else. Replant at about 26-28 food rather than waiting for a full drop. [20 games]
+- Housing is the biggest cheap score. Buy the first house as soon as affordable. Get the second house by round 5-6 at the latest, and do not let gold idle for several rounds waiting for it. [Games with a second house by round 6: 16 wins in 18. Without one by round 6: 1 win in 2.]
+- Fishing boat early, sent out once purchases are done. Pooled gold per round fished is about 4.1 (156 rounds, 638 gold; range 0-12). Plan on 3-5 a round, less in round 1 and late rounds. [20 games]
+- Boats lost in 10 of 20 games. Most losses came during a score drop of more than 10 (games 3, 5, 18, 19, 20). Losses with no such drop (games 8, 12, 13, 16) point to pirates or storms. Do not rebuy a boat with fewer than 4 rounds left, and do not spend your last gold on a boat when food is one crop. [20 games]
+- Saving: keep it short, and only with food capped. Short saves with food capped have won 8 of 10. Stop saving once the next purchase is a house you can afford. Long saves are mixed: lost in games 3, 13 and 18, but won in game 20 (4 rounds saved with food capped, house bought in round 6, win by 26). [20 games, mixed]
+- Factory in mid-game is a reasonable GDP buy once food and housing are capped. [untested in most games]
+- Final round: spend everything on this round's score. A school or factory adds welfare or GDP, and crops fill food if below cap. [14 games]
+- Departing from the planner: games with fewer than 4 departures averaged about +19; games with 4 or more averaged about +5. Follow the planner unless a specific reason applies. [20 games, weak]
 
-## Rounds and rebels
-- Keep each round at 30 or more. A round below 30, or a drop of more than 10, costs a square.
-- Rebels hit a random square, so they only pay against a crowded island late in the game. Sparse opponent islands make them wasted gold. Rebels sent by me never changed a result.
+## Rebels
+- Send rebels only at a crowded opponent island. Wasted on sparse islands. 0 rebels sent in 20 games: 14 wins, 6 losses. [20 games]
+- Keep own score above 30 and avoid drops over 10. Drops of 12 (game 3), 23 (game 5), 16 (game 18), 38 (game 19) and 14 (game 20) each cost a square, often a boat. [20 games]
 
-## Opponent tracking
-- Track the opponent's score each round. In game 5 the opponent led from round 2 and finished 537 to 509. Its lead came from houses bought by round 4 and a steady food base.
-- If the opponent pulls ahead by 10 or more, check its houses and factories and match them before buying crops.
+## Seats
+- Left island: 8 wins in 11 games, mean margin about +14.7.
+- Right island: 7 wins in 10 games, mean margin about +9.8.
+- Seat effects may be the opponent's play, so do not over-weight this. [20 games]
 
-## Endgame
-- In the final round, spend everything on score (housing, crops, welfare). Skip income purchases and fishing.
-- In the last three rounds, keep food at the cap, because crops die before the end.
-
-## Process
-- A 30s round fits about 10 purchases. Put the most valuable items first.
-- The code planner's suggestion is a sound default. In game 5 I deviated by saving in rounds 2 and 5, and the planner's crops and housing plan would have scored higher. Deviate only with a concrete, measured reason.
-- Record measured fishing gold each round and compare it with the rules' estimate before relying on it.
+## Opponent watch
+- The opponent led after most rounds in games 2, 3, 5, 8, 12, 13, 16 and 18. It was close in most other games. In games 9, 10, 11, 14, 15, 17, 19 and 20 I took the lead with the second house in round 4-6.
+- If it has two houses while I have one, buy my second house now. [20 games]
+- Watch the total, not single rounds. Margins range from -72 to +70. [20 games]
