@@ -351,6 +351,34 @@ def cmd_render(args: argparse.Namespace) -> int:
 SEED_SPACING = 5
 
 
+def cmd_bestof(args: argparse.Namespace) -> int:
+    from .series import run_best_of
+
+    if not _check_agents(args.a, args.b):
+        return 2
+    series_dir = new_run_dir(f"bestof{args.games}-{_label(args.a)}-vs-{_label(args.b)}")
+    print(f"series dir   {series_dir}")
+    print(f"best of {args.games}  {args.a} vs {args.b}, {args.rounds} x {args.seconds}s, "
+          f"{args.a} left in game 1, islands alternate; headless, as fast as possible\n")
+
+    def show(g):
+        s = g["series"]
+        print(f"  game {g['game']}  {g['left']:>18} (L) {g['final']['L']:5d} - {g['final']['R']:<5d} (R) {g['right']:<18}"
+              f"  -> {g['winner'] or 'draw'}   series {args.a} {s[args.a]} - {s[args.b]} {args.b}"
+              + (f"  ERROR {g['error']}" if g["error"] else ""), flush=True)
+
+    try:
+        summary = run_best_of(args.a, args.b, games=args.games, rounds=args.rounds, seconds=args.seconds,
+                              first_seed=args.first_seed, seed_spacing=SEED_SPACING, series_dir=series_dir, on_game=show)
+    except (MameNotFound, RomNotFound, SessionError) as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    w = summary["wins"]
+    print(f"\n{summary['champion'] or 'no champion'} wins the series {max(w.values())}-{min(w.values())}")
+    print(f"data         {series_dir / 'bestof.json'}")
+    return 0
+
+
 def cmd_series(args: argparse.Namespace) -> int:
     from .series import run_series
 
@@ -458,6 +486,15 @@ def build_parser() -> argparse.ArgumentParser:
     se.add_argument("--seconds", type=int, default=30)
     se.add_argument("--realtime", action="store_true", help="play at 1x in realtime (default: lockstep)")
     se.set_defaults(func=cmd_series)
+
+    bo = sub.add_parser("bestof", help="a best-of-N series: islands alternate, first to a majority wins")
+    bo.add_argument("a", help="takes the left island in game 1")
+    bo.add_argument("b")
+    bo.add_argument("--games", type=int, default=5)
+    bo.add_argument("--rounds", type=int, default=30)
+    bo.add_argument("--seconds", type=int, default=60)
+    bo.add_argument("--first-seed", type=int, default=600)
+    bo.set_defaults(func=cmd_bestof)
     return parser
 
 

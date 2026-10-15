@@ -216,6 +216,8 @@ class Planner(Agent):
         self.planned_round = None
         self.queue: list[str] = []
         self.last_plan: dict = {}
+        #: one entry per round: what it planned and the final total it forecast
+        self.notes: list[dict] = []
 
     def act(self, obs: Observation):
         if obs.timer <= LATE:
@@ -227,7 +229,10 @@ class Planner(Agent):
             items, total = plan_round(sim_from(obs), rounds_left, depth=depth)
             # Biggest-ticket items first, so a round end cuts off the cheap ones.
             self.queue = sorted(items, key=lambda i: -COSTS[i])
-            self.last_plan = {"round": obs.round, "buy": list(items), "predicted_total": total, "depth": depth}
+            self.last_plan = {"round": obs.round, "buy": list(items), "predicted_total": total, "depth": depth,
+                              # its forecast of its final score: points so far plus the plan's
+                              "forecast_final": obs.me.total_score + total}
+            self.notes.append(self.last_plan)
         while self.queue:
             item = self.queue.pop(0)
             if item == "fishing_boat" and not harbour_free(obs):

@@ -52,6 +52,10 @@ class MatchResult:
     mechanism: str = ""
     #: external agents' protocol problems, by side
     violations: dict[str, list[str]] = field(default_factory=dict)
+    #: [round, start frame, end frame] for every round (for play-by-play timing)
+    round_frames: list[list[int]] = field(default_factory=list)
+    #: anything an agent chose to log, by side (the planner logs its plan and forecast each round)
+    agent_notes: dict[str, list] = field(default_factory=dict)
     error: str | None = None
 
     @property
@@ -65,6 +69,7 @@ class MatchResult:
                 "mechanism": self.mechanism,
                 "per_round": self.per_round, "final": self.final, "winner": self.winner,
                 "commands": self.commands, "violations": self.violations, "error": self.error,
+                "round_frames": self.round_frames, "agent_notes": self.agent_notes,
                 "command_log": self.command_log}
 
 
@@ -91,7 +96,11 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
                 result.checkpoints[st.frame] = ram_hash(st.ram)
             view = GameView.from_raw(st.frame, st.raw)
             before = machine.phase
-            machine.update(view)
+            for event in machine.update(view):
+                if event.kind == "round_started":
+                    result.round_frames.append([event.round, event.frame, None])
+                elif event.kind == "round_ended" and result.round_frames:
+                    result.round_frames[-1][2] = event.frame
             state = decode(st.ram)
             if machine.phase == Phase.GAME_OVER:
                 game_over_at = game_over_at or st.frame
@@ -136,6 +145,8 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
             agent.finish(result.final)
         if getattr(agent, "violations", None):
             result.violations[side] = list(agent.violations)
+        if getattr(agent, "notes", None):
+            result.agent_notes[side] = list(agent.notes)
     return result
 
 

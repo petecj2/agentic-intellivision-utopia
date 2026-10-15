@@ -1,0 +1,857 @@
+<title>Planner vs Greedy, Best of 5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+  /* Layout: a broadcast desk. Ticker, scorebug, then stacked "segments", each a panel with a red tab label. */
+  :root {
+    --bg: #0a1120;          /* studio navy */
+    --panel: #111b2e;
+    --panel-2: #172440;
+    --line: #23324f;
+    --fg: #eef3fb;
+    --muted: #8d9bb6;
+    --flash: #ff2a44;       /* broadcast red */
+    --planner: #3bb4ff;     /* planner: electric blue */
+    --greedy: #ffb21f;      /* greedy: gold */
+    /* what-they-built categories: kept clear of the two team colours */
+    --b-factory: #a78bfa; --b-school: #34d399; --b-hospital: #f472b6; --b-housing: #e8edf5;
+    --b-crops: #9acd32; --b-boat: #5eead4; --b-rebels: #ff2a44;
+    --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    --body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; }
+  .wrap { max-width: 76rem; margin-inline: auto; padding-inline: max(16px, 3vw); padding-block: 0 4rem;
+          display: flex; flex-direction: column; gap: 2.25rem; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ticker */
+  .ticker { display: flex; align-items: stretch; background: #060b16; border-bottom: 1px solid var(--line);
+            font-family: var(--display); text-transform: uppercase; letter-spacing: .06em; font-size: .95rem; }
+  .ticker .final { background: var(--flash); color: #fff; font-weight: 800; font-style: italic; padding: .45rem .9rem; }
+  .ticker .scroll { flex: 1; overflow: hidden; display: flex; align-items: center; min-width: 0; }
+  .ticker .scroll span { white-space: nowrap; padding-left: 1rem; color: var(--muted); }
+  .ticker b { color: var(--fg); font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ticker .scroll span { animation: crawl 38s linear infinite; }
+    @keyframes crawl { from { transform: translateX(30%); } to { transform: translateX(-100%); } }
+  }
+
+  /* scorebug */
+  .bug { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; margin-top: 1.5rem;
+         background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); }
+  .team { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.5rem; min-width: 0; position: relative; }
+  .team.right { flex-direction: row-reverse; text-align: right; }
+  .team::before { content: ""; position: absolute; inset-block: 0; width: 6px; background: var(--c); }
+  .team.left::before { left: 0; } .team.right::before { right: 0; }
+  .team .name { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase;
+                font-size: clamp(1.8rem, 5vw, 3.2rem); line-height: .9; letter-spacing: .01em; }
+  .team .sub { color: var(--muted); font-size: .85rem; margin-top: .35rem; }
+  .team .wins { font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 9vw, 5.5rem); line-height: .85; color: var(--c); }
+  .bug .mid { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .75rem 1.25rem;
+              background: #060b16; border-inline: 1px solid var(--line); gap: .25rem; }
+  .bug .mid .lbl { font-family: var(--display); font-weight: 700; letter-spacing: .14em; color: var(--muted); font-size: .8rem; }
+  .bug .mid .fmt { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.4rem; color: var(--flash); }
+  /* decision-flow panels: kept laid out (only invisible) so the diagram renderer can size them */
+  .bugwrap { position: relative; }
+  .team[tabindex] { cursor: help; }
+  .team[tabindex]:focus-visible { outline: 2px solid var(--flash); outline-offset: -2px; }
+  .team .hint { font-family: var(--display); text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; color: var(--muted); margin-top: .4rem; }
+  .flowpop { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; pointer-events: none; }
+  .flow { position: absolute; top: .5rem; width: min(100%, 40rem); max-height: 72vh; overflow: auto;
+          background: #060b16; border: 1px solid var(--line); border-top: 4px solid var(--c);
+          box-shadow: 0 18px 40px rgba(0,0,0,.55); padding: 1rem 1.1rem; visibility: hidden; opacity: 0; }
+  .flow.left { left: 0; } .flow.right { right: 0; }
+  .flow.on { visibility: visible; opacity: 1; pointer-events: auto; }
+  @media (prefers-reduced-motion: no-preference) { .flow { transition: opacity .15s ease, visibility .15s; } }
+  .flow-head { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 1.3rem; color: var(--c); }
+  .flow-sum { margin: .3rem 0 .8rem; color: #cdd7e8; line-height: 1.45; }
+  .flow pre.mermaid { margin: 0; background: transparent; display: flex; justify-content: center; }
+  .flow pre.mermaid svg { max-width: 100%; height: auto; }
+  .flow-src { margin: .6rem 0 0; font-size: .75rem; color: var(--muted); }
+
+  .headline { display: flex; flex-direction: column; gap: .6rem; }
+  .headline h1 { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase;
+                 font-size: clamp(2rem, 5.5vw, 3.6rem); line-height: .95; margin: 0; text-wrap: balance; letter-spacing: .005em; }
+  .headline .dek { font-size: 1.1rem; line-height: 1.55; color: #cdd7e8; margin: 0; max-width: 62ch; }
+  .byline { font-family: var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-size: .85rem; }
+
+  /* segments */
+  .seg { display: flex; flex-direction: column; gap: 1rem; }
+  .seg-head { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap; border-bottom: 2px solid var(--line); padding-bottom: .5rem; }
+  .tab { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; background: var(--flash);
+         color: #fff; padding: .15rem .6rem; font-size: .9rem; letter-spacing: .06em; }
+  .seg-head h2 { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 1.6rem; margin: 0; letter-spacing: .02em; }
+  .seg-head p { margin: 0; color: var(--muted); flex-basis: 100%; max-width: 70ch; line-height: 1.5; }
+  .panel { background: var(--panel); border: 1px solid var(--line); padding: 1.1rem 1.2rem; min-width: 0; }
+
+  /* game strip */
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); gap: .75rem; }
+  .game { background: var(--panel); border: 1px solid var(--line); padding: .85rem 1rem; display: flex; flex-direction: column; gap: .55rem;
+          cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .game:hover, .game:focus-visible { border-color: var(--muted); outline: none; }
+  .game[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 3px 0 var(--flash); }
+  .game .gh { display: flex; justify-content: space-between; font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; color: var(--muted); }
+  .game .row { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+  .game .who { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 1.15rem; display: flex; align-items: center; gap: .45rem; }
+  .game .isl { font-size: .72rem; color: var(--muted); border: 1px solid var(--line); padding: 0 .3rem; letter-spacing: .06em; }
+  .game .pts { font-family: var(--display); font-weight: 700; font-size: 1.6rem; }
+  .game .row.won .pts, .game .row.won .who { color: var(--fg); }
+  .game .row.lost { color: var(--muted); }
+  .game .foot { font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: .45rem; }
+  .dot { width: .65rem; height: .65rem; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
+
+  /* team stats */
+  .stats { display: flex; flex-direction: column; gap: .7rem; }
+  .stat { display: grid; grid-template-columns: 4.5rem 1fr 4.5rem; align-items: center; gap: .75rem; }
+  .stat .v { font-family: var(--display); font-weight: 700; font-size: 1.25rem; }
+  .stat .v.l { text-align: right; } .stat .v.lead { color: var(--fg); } .stat .v.trail { color: var(--muted); }
+  .stat .mid { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+  .stat .name { text-align: center; font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .82rem; color: var(--muted); }
+  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; height: .55rem; }
+  .bars span { display: block; height: 100%; }
+  .bars .bl { justify-self: end; background: var(--greedy); } .bars .br { background: var(--planner); }
+  .legend { display: flex; justify-content: space-between; font-family: var(--display); text-transform: uppercase; font-weight: 700; letter-spacing: .06em; }
+
+  /* charts */
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; overflow: visible; }
+  .tip { position: absolute; pointer-events: none; background: #060b16; border: 1px solid var(--line); padding: .4rem .6rem;
+         font-size: .82rem; white-space: nowrap; z-index: 3; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .tip .t { color: var(--muted); font-family: var(--display); letter-spacing: .08em; text-transform: uppercase; margin-bottom: .15rem; }
+  .gamepick { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .gamepick button { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+                     background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); padding: .3rem .8rem; cursor: pointer; }
+  .gamepick button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .gamepick button:focus-visible { outline: 2px solid var(--flash); outline-offset: 2px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem; }
+  .cap { font-size: .85rem; color: var(--muted); margin: .25rem 0 0; line-height: 1.45; }
+
+  /* game center */
+  .gc { display: grid; gap: 1rem; }
+  .gc-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+  .gc h3 { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 1.1rem; margin: 0 0 .15rem; }
+  .gc .cap { margin: 0 0 .6rem; }
+  .bkey { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .82rem; color: var(--muted); }
+  .bkey span { display: inline-flex; align-items: center; gap: .35rem; }
+  .bkey i { width: .7rem; height: .7rem; display: inline-block; background: var(--c); }
+
+  /* box score */
+  .box { overflow-x: auto; }
+  .box table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .85rem; min-width: 100%; }
+  .box th, .box td { padding: .35rem .4rem; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .box th { font-family: var(--display); color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+  .box td.team-cell { text-align: left; font-family: var(--display); font-weight: 700; text-transform: uppercase; position: sticky; left: 0; background: var(--panel); }
+  .box td.win { color: var(--fg); font-weight: 600; } .box td.loss { color: var(--muted); }
+  .box td.max { color: var(--bg); background: var(--c); font-weight: 700; }
+  .box td.fin { font-family: var(--display); font-weight: 800; font-size: 1.05rem; border-left: 2px solid var(--line); }
+
+  /* play by play */
+  .pbp { display: flex; flex-direction: column; max-height: 26rem; overflow-y: auto; border-top: 1px solid var(--line); }
+  .play { display: grid; grid-template-columns: 5.5rem 1fr; gap: .75rem; padding: .5rem .2rem; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .play .clock { font-family: var(--display); font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+  .play .txt { display: flex; gap: .5rem; align-items: baseline; min-width: 0; }
+  .play .txt b { font-family: var(--display); text-transform: uppercase; letter-spacing: .03em; color: var(--c); }
+  .play.fail .txt { color: var(--muted); }
+  .play.round { background: var(--panel-2); grid-template-columns: 1fr; font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
+
+  .notes { columns: 2 22rem; column-gap: 2rem; color: #cdd7e8; line-height: 1.55; }
+  .notes p { margin: 0 0 .8rem; break-inside: avoid; }
+  .foot-note { color: var(--muted); font-size: .85rem; line-height: 1.5; max-width: 70ch; }
+  @media (max-width: 34rem) {
+    .bug { grid-template-columns: 1fr; }
+    .bug .mid { border-inline: 0; border-block: 1px solid var(--line); flex-direction: row; gap: .75rem; }
+    .team.right { flex-direction: row; text-align: left; }
+    .team.right::before { left: 0; right: auto; }
+  }
+</style>
+
+<div class="ticker" role="region" aria-label="Series ticker">
+  <div class="final">Final</div>
+  <div class="scroll"><span id="crawl"></span></div>
+</div>
+
+<div class="wrap">
+  <div class="bugwrap">
+    <section class="bug" aria-label="Series score">
+      <div class="team left" id="bug-a"></div>
+      <div class="mid"><span class="lbl">SERIES</span><span class="fmt" id="bug-fmt"></span><span class="lbl" id="bug-len"></span></div>
+      <div class="team right" id="bug-b"></div>
+    </section>
+    <div class="flowpop" id="flowpop">__AGENT_FLOWS__</div>
+  </div>
+
+  <header class="headline">
+    <span class="byline" id="byline"></span>
+    <h1 id="headline"></h1>
+    <p class="dek" id="dek"></p>
+  </header>
+
+  <section class="seg" id="games">
+    <div class="seg-head"><span class="tab">Results</span><h2>Game by game</h2>
+      <p>Islands alternate every game. Pick a game to drive the game-flow chart, the box score and the play-by-play below.</p></div>
+    <div class="games" id="game-cards"></div>
+  </section>
+
+  <section class="seg" id="tale">
+    <div class="seg-head"><span class="tab">Tale of the tape</span><h2>Series stats</h2>
+      <p>Every game of the series combined. Bars compare the two agents on each line.</p></div>
+    <div class="panel">
+      <div class="legend" id="tape-legend"></div>
+      <div class="stats" id="tape"></div>
+    </div>
+  </section>
+
+  <section class="seg" id="flow">
+    <div class="seg-head"><span class="tab">Game flow</span><h2 id="flow-title">Running lead</h2>
+      <p>Points ahead after each round, from the selected game. Above the line, the planner leads; below, greedy does.</p></div>
+    <div class="gamepick" id="pick-flow"></div>
+    <div class="panel"><div class="chart" id="chart-flow"></div></div>
+  </section>
+
+  <section class="seg" id="center">
+    <div class="seg-head"><span class="tab">Game center</span><h2 id="center-title">The full game</h2>
+      <p>Everything about the selected game, round by round: scores against the 100 cap, population, the running total, gold in the bank, and what each island built.</p></div>
+    <div class="gamepick" id="pick-center"></div>
+    <div class="gc">
+      <div class="panel"><h3>Round score</h3><p class="cap">Points each island earned each round, out of 100. Dotted lines mark each side's first perfect round.</p>
+        <div class="chart" id="gc-score"></div></div>
+      <div class="gc-3">
+        <div class="panel"><h3>Population</h3><p class="cap">Census at the end of each round. Every island starts at 1,000.</p><div class="chart" id="gc-census"></div></div>
+        <div class="panel"><h3>Running total</h3><p class="cap">Total score after each round.</p><div class="chart" id="gc-total"></div></div>
+        <div class="panel"><h3>Gold in the bank</h3><p class="cap">Unspent gold after each round's income.</p><div class="chart" id="gc-gold"></div></div>
+      </div>
+      <div class="panel"><h3>What each island built</h3><p class="cap">Squares and boats held at the end of each round, on one scale.</p>
+        <div class="bkey" id="gc-key"></div>
+        <div class="two" style="margin-top:.75rem">
+          <div><h3 id="gc-build-l-title"></h3><div class="chart" id="gc-build-L"></div></div>
+          <div><h3 id="gc-build-r-title"></h3><div class="chart" id="gc-build-R"></div></div>
+        </div></div>
+    </div>
+  </section>
+
+  <section class="seg" id="heat">
+    <div class="seg-head"><span class="tab">Every round</span><h2>The heat map</h2>
+      <p>Each square is one round's score, out of 100. Brighter is better; a white square is a perfect 100.</p></div>
+    <div class="panel"><div class="chart" id="chart-heat"></div></div>
+  </section>
+
+  <section class="seg" id="forecast">
+    <div class="seg-head"><span class="tab">Crystal ball</span><h2>The planner's forecast</h2>
+      <p>At the start of every round the planner predicts its final score by simulating the rest of the game. How close did it get?</p></div>
+    <div class="two">
+      <div class="panel"><div class="chart" id="chart-forecast"></div>
+        <p class="cap" id="forecast-cap"></p></div>
+      <div class="panel"><div class="chart" id="chart-pop"></div>
+        <p class="cap">Population after each round, every game. The planner keeps its island small, so each point of score is cheaper.</p></div>
+    </div>
+  </section>
+
+  <section class="seg" id="boxscore">
+    <div class="seg-head"><span class="tab">Box score</span><h2 id="box-title">Round by round</h2>
+      <p>Round scores for the selected game. The winner of each round is in white; perfect 100s are highlighted.</p></div>
+    <div class="gamepick" id="pick-box"></div>
+    <div class="panel box" id="box"></div>
+  </section>
+
+  <section class="seg" id="playbyplay">
+    <div class="seg-head"><span class="tab">Play-by-play</span><h2 id="pbp-title">Every purchase</h2>
+      <p>What each agent bought in the selected game, with the round and the clock (time left in the round).</p></div>
+    <div class="gamepick" id="pick-pbp"></div>
+    <div class="panel"><div class="pbp" id="pbp"></div></div>
+  </section>
+
+  <section class="seg" id="analysis">
+    <div class="seg-head"><span class="tab">Analysis</span><h2>How it was won</h2></div>
+    <div class="notes" id="notes"></div>
+  </section>
+
+  <p class="foot-note" id="method"></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script id="series-data" type="application/json">__SERIES_DATA__</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('series-data').textContent);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const COLOR = { planner: css('--planner'), greedy: css('--greedy') };
+  const NAME = { planner: 'Planner', greedy: 'Greedy' };
+  const fmt = d3.format(',');
+  const A = D.a, B = D.b;                       // A took the left island in game 1
+  const games = D.games;
+  const sideOf = (g, agent) => (g.left === agent ? 'L' : 'R');
+  const other = (agent) => (agent === A ? B : A);
+  const champ = D.champion;
+  const loser = other(champ);
+  let selected = games.length - 1;               // the clincher by default
+
+  // ---------- per-agent aggregates ----------
+  function agg(agent) {
+    const out = { points: 0, rounds: 0, roundWins: 0, perfect: 0, peakPop: 0, built: {}, buys: 0, fails: 0, gold: 0 };
+    games.forEach(g => {
+      const s = sideOf(g, agent), o = s === 'L' ? 'R' : 'L';
+      out.points += g.final[s];
+      g.per_round.forEach(r => {
+        out.rounds += 1;
+        if (r[s].score > r[o].score) out.roundWins += 1;
+        if (r[s].score === 100) out.perfect += 1;
+        out.peakPop = Math.max(out.peakPop, r[s].census);
+      });
+      out.gold += g.per_round[g.per_round.length - 1][s].gold;
+      g.plays.filter(p => p.side === s).forEach(p => {
+        if (p.status !== 'succeeded') { out.fails += 1; return; }
+        out.buys += 1;
+        const k = p.item || 'other';
+        out.built[k] = (out.built[k] || 0) + 1;
+      });
+    });
+    out.ppg = out.points / games.length;
+    out.avgRound = out.points / out.rounds;
+    return out;
+  }
+  const S = { [A]: agg(A), [B]: agg(B) };
+  const margins = games.map(g => g.final[sideOf(g, champ)] - g.final[sideOf(g, loser)]);
+
+  // ---------- ticker ----------
+  const crawl = games.map(g => `Game ${g.game}: <b>${NAME[g.left]} ${fmt(g.final.L)}</b>, <b>${NAME[g.right]} ${fmt(g.final.R)}</b>`).join('  ·  ');
+  document.getElementById('crawl').innerHTML =
+    `Utopia · best of ${D.games_scheduled} · ${D.rounds} rounds × ${D.seconds} s  ·  ${crawl}  ·  ${NAME[champ]} wins the series ${S[champ] && D.wins[champ]}–${D.wins[loser]}`;
+
+  // ---------- scorebug ----------
+  function team(el, agent, side) {
+    el.style.setProperty('--c', COLOR[agent]);
+    const rec = `${D.wins[agent]}–${D.wins[other(agent)]}`;
+    el.innerHTML = '';
+    const info = document.createElement('div');
+    const n = document.createElement('div'); n.className = 'name'; n.textContent = NAME[agent];
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = agent === 'planner' ? 'Looks ahead to the final round' : 'Maximises this round only';
+    info.append(n, sub);
+    const flow = document.getElementById(`flow-${agent}`);
+    if (flow) {
+      const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Hover to see how it decides';
+      info.append(hint);
+      flow.style.setProperty('--c', COLOR[agent]);
+      flow.classList.add(side === 'L' ? 'left' : 'right');
+      el.tabIndex = 0;
+      el.setAttribute('aria-describedby', flow.id);
+      const show = () => { document.querySelectorAll('.flow.on').forEach(f => f !== flow && f.classList.remove('on')); flow.classList.add('on'); };
+      const hide = () => flow.classList.remove('on');
+      el.addEventListener('mouseenter', show);
+      el.addEventListener('mouseleave', (ev) => { if (!flow.contains(ev.relatedTarget)) hide(); });
+      flow.addEventListener('mouseleave', (ev) => { if (!el.contains(ev.relatedTarget)) hide(); });
+      el.addEventListener('focus', show);
+      el.addEventListener('blur', hide);
+      el.addEventListener('click', () => (flow.classList.contains('on') ? hide() : show()));  // taps on phones
+      document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hide(); });
+    }
+    const w = document.createElement('div'); w.className = 'wins num'; w.textContent = D.wins[agent];
+    w.setAttribute('aria-label', `${NAME[agent]} won ${D.wins[agent]} games (${rec})`);
+    el.append(info, w);
+  }
+  team(document.getElementById('bug-a'), champ, 'L');
+  team(document.getElementById('bug-b'), loser, 'R');
+  document.getElementById('bug-fmt').textContent = `BEST OF ${D.games_scheduled}`;
+  document.getElementById('bug-len').textContent = `${D.rounds} × ${D.seconds}s ROUNDS`;
+
+  // ---------- headline & dek ----------
+  const sweep = D.wins[loser] === 0;
+  const big = Math.max(...margins), small = Math.min(...margins);
+  document.getElementById('byline').textContent = `Series recap · ${games.length} games · ${games.length * D.rounds} rounds`;
+  document.getElementById('headline').textContent = sweep
+    ? `${NAME[champ]} sweeps ${NAME[loser]} ${D.wins[champ]}–0`
+    : `${NAME[champ]} takes the series ${D.wins[champ]}–${D.wins[loser]}`;
+  const avgM = margins.reduce((a, b) => a + b, 0) / margins.length;
+  document.getElementById('dek').textContent =
+    `${NAME[champ]} won by ${fmt(Math.round(avgM))} points a game on average, from ${fmt(small)} to ${fmt(big)}, `
+    + `scoring ${S[champ].avgRound.toFixed(1)} a round to ${NAME[loser].toLowerCase()}'s ${S[loser].avgRound.toFixed(1)} `
+    + `and taking ${S[champ].roundWins} of the ${S[champ].rounds} rounds. `
+    + (S[champ].perfect ? `It posted ${S[champ].perfect} perfect 100s` : `Neither side hit 100 often`)
+    + (S[loser].perfect ? `; ${NAME[loser].toLowerCase()} had ${S[loser].perfect}.` : '.');
+
+  // ---------- game cards ----------
+  const cards = document.getElementById('game-cards');
+  const pickers = [];
+  games.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.className = 'game'; b.type = 'button'; b.id = `game-card-${g.game}`;
+    const gh = document.createElement('div'); gh.className = 'gh';
+    gh.append(Object.assign(document.createElement('span'), { textContent: `Game ${g.game}` }),
+              Object.assign(document.createElement('span'), { textContent: `seed ${g.seed}` }));
+    b.append(gh);
+    ['L', 'R'].forEach(s => {
+      const agent = s === 'L' ? g.left : g.right;
+      const row = document.createElement('div');
+      row.className = 'row ' + (g.winner === agent ? 'won' : 'lost');
+      row.style.setProperty('--c', COLOR[agent]);
+      const who = document.createElement('span'); who.className = 'who';
+      const dot = document.createElement('span'); dot.className = 'dot';
+      const isl = document.createElement('span'); isl.className = 'isl'; isl.textContent = s === 'L' ? 'LEFT' : 'RIGHT';
+      who.append(dot, document.createTextNode(NAME[agent]), isl);
+      const pts = document.createElement('span'); pts.className = 'pts num'; pts.textContent = fmt(g.final[s]);
+      row.append(who, pts);
+      b.append(row);
+    });
+    const foot = document.createElement('div'); foot.className = 'foot';
+    const m = Math.abs(g.final.L - g.final.R);
+    foot.textContent = `${NAME[g.winner]} by ${fmt(m)} · series ${NAME[A]} ${g.series[A]}–${g.series[B]} ${NAME[B]}`;
+    b.append(foot);
+    b.addEventListener('click', () => select(i));
+    cards.append(b);
+  });
+
+  // ---------- tale of the tape ----------
+  const legend = document.getElementById('tape-legend');
+  [loser, champ].forEach((agent, i) => {
+    const s = document.createElement('span'); s.style.color = COLOR[agent]; s.textContent = NAME[agent];
+    legend.append(s);
+  });
+  const tapeRows = [
+    ['Points per game', a => a.ppg, v => fmt(Math.round(v))],
+    ['Average round score', a => a.avgRound, v => v.toFixed(1)],
+    ['Rounds won', a => a.roundWins, v => fmt(v)],
+    ['Perfect 100s', a => a.perfect, v => fmt(v)],
+    ['Purchases made', a => a.buys, v => fmt(v)],
+    ['Schools built', a => a.built.school || 0, v => fmt(v)],
+    ['Factories built', a => a.built.factory || 0, v => fmt(v)],
+    ['Houses built', a => a.built.housing || 0, v => fmt(v)],
+    ['Peak population', a => a.peakPop, v => fmt(v)],
+    ['Gold left at the final horn (avg)', a => a.gold / games.length, v => fmt(Math.round(v))],
+  ];
+  const tape = document.getElementById('tape');
+  tapeRows.forEach(([label, f, show]) => {
+    const l = f(S[loser]), r = f(S[champ]), max = Math.max(l, r) || 1;
+    const row = document.createElement('div'); row.className = 'stat';
+    const vl = document.createElement('span'); vl.className = 'v l num ' + (l >= r ? 'lead' : 'trail'); vl.textContent = show(l);
+    const vr = document.createElement('span'); vr.className = 'v num ' + (r >= l ? 'lead' : 'trail'); vr.textContent = show(r);
+    const mid = document.createElement('div'); mid.className = 'mid';
+    const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = label;
+    const bars = document.createElement('div'); bars.className = 'bars';
+    const bl = document.createElement('span'); bl.className = 'bl'; bl.style.width = `${(l / max) * 100}%`; bl.style.background = COLOR[loser];
+    const br = document.createElement('span'); br.className = 'br'; br.style.width = `${(r / max) * 100}%`; br.style.background = COLOR[champ];
+    bars.append(bl, br); mid.append(nm, bars);
+    row.append(vl, mid, vr);
+    tape.append(row);
+  });
+
+  // ---------- chart helpers ----------
+  function svgFor(el, h) {
+    el.innerHTML = '';
+    const W = Math.max(300, el.clientWidth);
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${h}`).attr('height', h);
+    return { svg, W };
+  }
+  function textW(svg, strings, size = 12) {
+    const t = svg.append('text').style('font-size', `${size}px`).style('font-family', css('--body')).attr('visibility', 'hidden');
+    let w = 0; strings.forEach(s => { t.text(s); w = Math.max(w, t.node().getComputedTextLength()); }); t.remove(); return w;
+  }
+  function tip(el) { const t = document.createElement('div'); t.className = 'tip'; t.hidden = true; el.append(t); return t; }
+  function place(el, t, x, y) {
+    t.hidden = false; const w = t.offsetWidth, h = t.offsetHeight;
+    let left = x + 14; if (left + w > el.clientWidth) left = x - w - 14;
+    t.style.left = `${Math.max(0, left)}px`; t.style.top = `${Math.max(0, y - h - 10)}px`;
+  }
+  const axisText = (sel) => sel.style('fill', css('--muted')).style('font-size', '12px').style('font-family', css('--body'));
+
+  // ---------- game flow ----------
+  function drawFlow() {
+    const g = games[selected];
+    document.getElementById('flow-title').textContent = `Running lead · Game ${g.game}`;
+    const el = document.getElementById('chart-flow');
+    const H = 300;
+    const { svg, W } = svgFor(el, H);
+    const pS = sideOf(g, 'planner'), gS = sideOf(g, 'greedy');
+    const pts = [{ round: 0, lead: 0 }].concat(g.per_round.map(r => ({ round: r.round, lead: r[pS].total - r[gS].total,
+      p: r[pS], q: r[gS] })));
+    const ext = d3.max(pts, d => Math.abs(d.lead)) || 10;
+    const y0 = d3.scaleLinear([-ext, ext], [1, 0]).nice();
+    const ticks = y0.ticks(6);
+    const ml = textW(svg, ticks.map(t => (t > 0 ? '+' : '') + fmt(t))) + 12, mr = 18, mt = 22, mb = 28;
+    const x = d3.scaleLinear([0, D.rounds], [ml, W - mr]);
+    const y = d3.scaleLinear(y0.domain(), [H - mb, mt]);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - mr)
+      .attr('y1', d => y(d)).attr('y2', d => y(d)).style('stroke', css('--line')).style('stroke-width', d => (d === 0 ? 2 : 1));
+    axisText(svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', d => y(d)).attr('dy', '.32em')
+      .attr('text-anchor', 'end').text(d => (d > 0 ? '+' : '') + fmt(d)));
+    axisText(svg.append('g').selectAll('text').data([1, 5, 10, 15, 20, 25, 30].filter(t => t <= D.rounds)).join('text')
+      .attr('x', d => x(d)).attr('y', H - mb + 18).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
+    axisText(svg.append('text').attr('x', ml + 4).attr('y', mt - 8).text(`▲ ${NAME.planner} ahead`)).style('fill', COLOR.planner);
+    axisText(svg.append('text').attr('x', ml + 4).attr('y', H - mb - 6).text(`▼ ${NAME.greedy} ahead`)).style('fill', COLOR.greedy);
+    const clipId = `clip-${Math.random().toString(36).slice(2)}`;
+    const defs = svg.append('defs');
+    defs.append('clipPath').attr('id', clipId + 'a').append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', y(0));
+    defs.append('clipPath').attr('id', clipId + 'b').append('rect').attr('x', 0).attr('y', y(0)).attr('width', W).attr('height', H);
+    const area = d3.area().x(d => x(d.round)).y0(y(0)).y1(d => y(d.lead));
+    svg.append('path').datum(pts).attr('d', area).attr('clip-path', `url(#${clipId}a)`).style('fill', COLOR.planner).style('opacity', .28);
+    svg.append('path').datum(pts).attr('d', area).attr('clip-path', `url(#${clipId}b)`).style('fill', COLOR.greedy).style('opacity', .28);
+    const line = d3.line().x(d => x(d.round)).y(d => y(d.lead));
+    svg.append('path').datum(pts).attr('d', line).attr('clip-path', `url(#${clipId}a)`).style('fill', 'none').style('stroke', COLOR.planner).style('stroke-width', 2.5);
+    svg.append('path').datum(pts).attr('d', line).attr('clip-path', `url(#${clipId}b)`).style('fill', 'none').style('stroke', COLOR.greedy).style('stroke-width', 2.5);
+    const end = pts[pts.length - 1];
+    svg.append('circle').attr('cx', x(end.round)).attr('cy', y(end.lead)).attr('r', 5).style('fill', end.lead >= 0 ? COLOR.planner : COLOR.greedy);
+    const t = tip(el);
+    const rule = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', css('--muted')).attr('visibility', 'hidden');
+    svg.append('rect').attr('x', ml).attr('y', mt).attr('width', W - ml - mr).attr('height', H - mt - mb).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const rd = Math.max(1, Math.min(D.rounds, Math.round(x.invert(px))));
+        const d = pts[rd];
+        rule.attr('x1', x(rd)).attr('x2', x(rd)).attr('visibility', 'visible');
+        t.innerHTML = '';
+        t.append(Object.assign(document.createElement('div'), { className: 't', textContent: `After round ${rd}` }));
+        [['planner', d.p], ['greedy', d.q]].forEach(([agent, v]) => {
+          const row = document.createElement('div');
+          row.innerHTML = `<span class="dot" style="--c:${COLOR[agent]}"></span> `;
+          row.append(document.createTextNode(`${NAME[agent]} ${fmt(v.total)} (round ${v.score})`));
+          t.append(row);
+        });
+        t.append(Object.assign(document.createElement('div'), { textContent: d.lead === 0 ? 'Level' : `${d.lead > 0 ? NAME.planner : NAME.greedy} +${fmt(Math.abs(d.lead))}` }));
+        const s = el.clientWidth / W; place(el, t, x(rd) * s, y(d.lead) * s);
+      })
+      .on('pointerleave', () => { t.hidden = true; rule.attr('visibility', 'hidden'); });
+  }
+
+  // ---------- heat map ----------
+  function drawHeat() {
+    const el = document.getElementById('chart-heat');
+    const rows = [];
+    games.forEach(g => ['planner', 'greedy'].forEach(agent => rows.push({ g, agent, s: sideOf(g, agent) })));
+    const labels = rows.map(r => `G${r.g.game} ${NAME[r.agent]}`);
+    const cell = 22;
+    const H = rows.length * cell + 30;
+    const { svg, W } = svgFor(el, H);
+    const ml = textW(svg, labels, 13) + 14, mt = 4;
+    const cw = Math.max(6, (W - ml - 4) / D.rounds);
+    const scale = (agent) => d3.scaleLinear([0, 60, 99], [css('--panel-2'), COLOR[agent], COLOR[agent]]);
+    const t = tip(el);
+    rows.forEach((r, i) => {
+      const yy = mt + i * cell;
+      axisText(svg.append('text').attr('x', ml - 10).attr('y', yy + cell / 2).attr('dy', '.32em').attr('text-anchor', 'end').text(labels[i]))
+        .style('fill', COLOR[r.agent]).style('font-family', css('--display')).style('font-weight', 700).style('font-size', '13px');
+      if (i % 2 === 1 && i < rows.length - 1)
+        svg.append('line').attr('x1', ml).attr('x2', W).attr('y1', yy + cell + .5).attr('y2', yy + cell + .5).style('stroke', css('--line'));
+      const sc = scale(r.agent);
+      r.g.per_round.forEach(rd => {
+        const v = rd[r.s].score;
+        svg.append('rect').attr('x', ml + (rd.round - 1) * cw + 1).attr('y', yy + 2).attr('width', cw - 2).attr('height', cell - 4)
+          .style('fill', v === 100 ? css('--fg') : sc(v))
+          .on('pointermove', (ev) => {
+            t.innerHTML = '';
+            t.append(Object.assign(document.createElement('div'), { className: 't', textContent: `Game ${r.g.game} · round ${rd.round}` }));
+            t.append(document.createTextNode(`${NAME[r.agent]} scored ${v}`));
+            const [px, py] = d3.pointer(ev, el); place(el, t, px, py);
+          })
+          .on('pointerleave', () => { t.hidden = true; });
+      });
+    });
+    axisText(svg.append('g').selectAll('text').data([1, 10, 20, 30].filter(v => v <= D.rounds)).join('text')
+      .attr('x', d => ml + (d - 0.5) * cw).attr('y', H - 8).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
+  }
+
+  // ---------- forecast ----------
+  function drawForecast() {
+    const el = document.getElementById('chart-forecast');
+    const H = 280;
+    const { svg, W } = svgFor(el, H);
+    const series = games.map(g => ({ g, s: sideOf(g, 'planner'), f: g.forecast || [] })).filter(d => d.f.length);
+    const all = series.flatMap(d => d.f.map(x => x.forecast_final).concat([d.g.final[d.s]]));
+    const y0 = d3.scaleLinear([d3.min(all) * 0.97, d3.max(all) * 1.01], [1, 0]).nice();
+    const ticks = y0.ticks(5);
+    const ml = textW(svg, ticks.map(fmt)) + 12, mr = 70, mt = 12, mb = 28;
+    const x = d3.scaleLinear([1, D.rounds], [ml, W - mr]);
+    const y = d3.scaleLinear(y0.domain(), [H - mb, mt]);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', d => y(d)).attr('y2', d => y(d)).style('stroke', css('--line'));
+    axisText(svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', d => y(d)).attr('dy', '.32em').attr('text-anchor', 'end').text(fmt));
+    axisText(svg.append('g').selectAll('text').data([1, 10, 20, 30].filter(v => v <= D.rounds)).join('text').attr('x', d => x(d)).attr('y', H - mb + 18).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
+    const shades = d3.scaleLinear([0, Math.max(1, series.length - 1)], [.45, 1]);
+    const ends = [];
+    series.forEach((d, i) => {
+      const op = shades(i);
+      svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y(d.g.final[d.s])).attr('y2', y(d.g.final[d.s]))
+        .style('stroke', COLOR.planner).style('stroke-dasharray', '3 4').style('opacity', op * .7);
+      svg.append('path').datum(d.f).attr('d', d3.line().x(p => x(p.round)).y(p => y(p.forecast_final)))
+        .style('fill', 'none').style('stroke', COLOR.planner).style('stroke-width', 2).style('opacity', op);
+      ends.push({ y: y(d.g.final[d.s]), text: `G${d.g.game} ${fmt(d.g.final[d.s])}` });
+    });
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    ends.forEach(e => axisText(svg.append('text').attr('x', W - mr + 6).attr('y', e.y).attr('dy', '.32em').text(e.text)).style('fill', css('--fg')));
+    // how close: the first forecast and the round-15 forecast vs the final
+    const err = (k) => d3.mean(series, d => { const p = d.f.find(x => x.round === k); return p ? Math.abs(p.forecast_final - d.g.final[d.s]) / d.g.final[d.s] : null; });
+    const e1 = err(1), e15 = err(Math.round(D.rounds / 2)), eLast = err(D.rounds);
+    document.getElementById('forecast-cap').textContent =
+      `Solid lines are each game's forecast round by round; dashed lines are where it actually finished. `
+      + `Before a single purchase it was off by ${(e1 * 100).toFixed(1)}% on average; by mid-series rounds ${(e15 * 100).toFixed(1)}%; `
+      + `in the final round ${(eLast * 100).toFixed(1)}%. It plans for average crops, so a bad round of crop deaths or rebels shows up as a dip.`;
+  }
+
+  // ---------- population ----------
+  function drawPop() {
+    const el = document.getElementById('chart-pop');
+    const H = 280;
+    const { svg, W } = svgFor(el, H);
+    const lines = games.flatMap(g => ['planner', 'greedy'].map(agent => ({ g, agent, s: sideOf(g, agent) })));
+    const max = d3.max(lines, l => d3.max(l.g.per_round, r => r[l.s].census));
+    const y0 = d3.scaleLinear([900, max], [1, 0]).nice();
+    const ticks = y0.ticks(5);
+    const ml = textW(svg, ticks.map(fmt)) + 12, mr = 72, mt = 12, mb = 28;
+    const x = d3.scaleLinear([1, D.rounds], [ml, W - mr]);
+    const y = d3.scaleLinear(y0.domain(), [H - mb, mt]);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', d => y(d)).attr('y2', d => y(d)).style('stroke', css('--line'));
+    axisText(svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', d => y(d)).attr('dy', '.32em').attr('text-anchor', 'end').text(fmt));
+    axisText(svg.append('g').selectAll('text').data([1, 10, 20, 30].filter(v => v <= D.rounds)).join('text').attr('x', d => x(d)).attr('y', H - mb + 18).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
+    lines.forEach(l => svg.append('path').datum(l.g.per_round).attr('d', d3.line().x(r => x(r.round)).y(r => y(r[l.s].census)))
+      .style('fill', 'none').style('stroke', COLOR[l.agent]).style('stroke-width', 1.8).style('opacity', .85));
+    const endAvg = (agent) => d3.mean(lines.filter(l => l.agent === agent), l => l.g.per_round[l.g.per_round.length - 1][l.s].census);
+    const labs = ['planner', 'greedy'].map(a => ({ a, y: y(endAvg(a)) })).sort((p, q) => p.y - q.y);
+    if (labs[1].y - labs[0].y < 16) labs[1].y = labs[0].y + 16;
+    labs.forEach(l => axisText(svg.append('text').attr('x', W - mr + 6).attr('y', l.y).attr('dy', '.32em').text(`${NAME[l.a]} ~${fmt(Math.round(endAvg(l.a)))}`)).style('fill', COLOR[l.a]));
+  }
+
+  // ---------- box score ----------
+  function drawBox() {
+    const g = games[selected];
+    document.getElementById('box-title').textContent = `Round by round · Game ${g.game}`;
+    const box = document.getElementById('box');
+    box.innerHTML = '';
+    const table = document.createElement('table');
+    const head = document.createElement('tr');
+    head.append(Object.assign(document.createElement('th'), { textContent: '' }));
+    g.per_round.forEach(r => head.append(Object.assign(document.createElement('th'), { textContent: r.round })));
+    head.append(Object.assign(document.createElement('th'), { textContent: 'T' }));
+    const thead = document.createElement('thead'); thead.append(head); table.append(thead);
+    const tbody = document.createElement('tbody');
+    ['L', 'R'].forEach(s => {
+      const agent = s === 'L' ? g.left : g.right, o = s === 'L' ? 'R' : 'L';
+      const tr = document.createElement('tr');
+      const name = document.createElement('td'); name.className = 'team-cell'; name.style.color = COLOR[agent];
+      name.textContent = `${NAME[agent]} (${s === 'L' ? 'left' : 'right'})`;
+      tr.append(name);
+      g.per_round.forEach(r => {
+        const td = document.createElement('td');
+        td.textContent = r[s].score;
+        td.className = r[s].score === 100 ? 'max' : (r[s].score > r[o].score ? 'win' : 'loss');
+        td.style.setProperty('--c', COLOR[agent]);
+        tr.append(td);
+      });
+      const fin = document.createElement('td'); fin.className = 'fin'; fin.textContent = fmt(g.final[s]);
+      fin.style.color = g.winner === agent ? css('--fg') : css('--muted');
+      tr.append(fin);
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    box.append(table);
+  }
+
+  // ---------- play by play ----------
+  function clock(g, frame) {
+    const rf = g.round_frames.find(([, a, b]) => frame >= a && (b == null || frame <= b + 300));
+    if (!rf) return { round: null, text: '—' };
+    const left = Math.max(0, D.seconds - (frame - rf[1]) / 59.92);
+    const m = Math.floor(left / 60), s = Math.floor(left % 60);
+    return { round: rf[0], text: `${m}:${String(s).padStart(2, '0')}` };
+  }
+  function drawPbp() {
+    const g = games[selected];
+    document.getElementById('pbp-title').textContent = `Every purchase · Game ${g.game}`;
+    const list = document.getElementById('pbp');
+    list.innerHTML = '';
+    let lastRound = null;
+    g.plays.forEach(p => {
+      const c = clock(g, p.frame);
+      if (c.round !== lastRound && c.round != null) {
+        const r = g.per_round.find(x => x.round === c.round);
+        const hdr = document.createElement('div'); hdr.className = 'play round';
+        hdr.textContent = r ? `Round ${c.round} · ${NAME[g.left]} ${r.L.score}, ${NAME[g.right]} ${r.R.score}` : `Round ${c.round}`;
+        list.append(hdr);
+        lastRound = c.round;
+      }
+      const agent = p.side === 'L' ? g.left : g.right;
+      const row = document.createElement('div'); row.className = 'play' + (p.status === 'succeeded' ? '' : ' fail');
+      row.style.setProperty('--c', COLOR[agent]);
+      const ck = document.createElement('span'); ck.className = 'clock num'; ck.textContent = c.round ? `R${c.round} ${c.text}` : '';
+      const tx = document.createElement('span'); tx.className = 'txt';
+      tx.append(Object.assign(document.createElement('b'), { textContent: NAME[agent] }),
+                document.createTextNode(p.status === 'succeeded' ? p.what : `${p.what} (failed: ${p.reason})`));
+      row.append(ck, tx);
+      list.append(row);
+    });
+  }
+
+  // ---------- game pickers ----------
+  ['pick-flow', 'pick-center', 'pick-box', 'pick-pbp'].forEach(id => {
+    const host = document.getElementById(id);
+    games.forEach((g, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.id = `${id}-${g.game}`;
+      b.textContent = `Game ${g.game}`; b.addEventListener('click', () => select(i));
+      host.append(b); pickers.push({ b, i });
+    });
+  });
+  function select(i) {
+    selected = i;
+    pickers.forEach(p => p.b.setAttribute('aria-pressed', String(p.i === i)));
+    document.querySelectorAll('.game').forEach((c, j) => c.setAttribute('aria-pressed', String(j === i)));
+    drawFlow(); drawCenter(); drawBox(); drawPbp();
+  }
+
+  // ---------- game center ----------
+  const BUILD = [['factory', 'Factory', '--b-factory'], ['school', 'School', '--b-school'], ['hospital', 'Hospital', '--b-hospital'],
+                 ['housing', 'Housing', '--b-housing'], ['crops', 'Crops', '--b-crops'], ['fishing_boat', 'Fishing boat', '--b-boat'],
+                 ['rebels', 'Rebels', '--b-rebels']];
+  const keyHost = document.getElementById('gc-key');
+  BUILD.forEach(([, label, v]) => {
+    const sp = document.createElement('span'); const i = document.createElement('i'); i.style.setProperty('--c', css(v));
+    sp.append(i, document.createTextNode(label)); keyHost.append(sp);
+  });
+
+  function gcLines(el, g, field, opts = {}) {
+    const H = opts.height || 230;
+    const { svg, W } = svgFor(el, H);
+    const sides = ['planner', 'greedy'].map(a => ({ a, s: sideOf(g, a) }));
+    const rows = g.per_round;
+    const yMax = opts.yMax ?? d3.max(rows, r => Math.max(r.L[field], r.R[field]));
+    const yMin = opts.yMin ?? 0;
+    const y0 = d3.scaleLinear([yMin, yMax], [1, 0]).nice();
+    const ticks = y0.ticks(5);
+    const last = rows[rows.length - 1];
+    const endText = (a, s) => `${NAME[a]} ${fmt(last[s][field])}`;
+    const ml = textW(svg, ticks.map(fmt)) + 12;
+    const mr = textW(svg, sides.map(d => endText(d.a, d.s))) + 16;
+    const mt = 14, mb = 28;
+    const x = d3.scaleLinear([1, D.rounds], [ml, W - mr]);
+    const y = d3.scaleLinear(y0.domain(), [H - mb, mt]);
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - mr)
+      .attr('y1', d => y(d)).attr('y2', d => y(d)).style('stroke', css('--line'));
+    axisText(svg.append('g').selectAll('text').data(ticks).join('text').attr('x', ml - 8).attr('y', d => y(d)).attr('dy', '.32em').attr('text-anchor', 'end').text(fmt));
+    axisText(svg.append('g').selectAll('text').data([1, 5, 10, 15, 20, 25, 30].filter(v => v <= D.rounds)).join('text')
+      .attr('x', d => x(d)).attr('y', H - mb + 18).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
+    if (opts.cap != null) {
+      svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y(opts.cap)).attr('y2', y(opts.cap))
+        .style('stroke', css('--fg')).style('stroke-dasharray', '5 5').style('opacity', .55);
+      axisText(svg.append('text').attr('x', ml + 4).attr('y', y(opts.cap) - 6).text('MAXIMUM 100')).style('font-family', css('--display')).style('letter-spacing', '.08em');
+      sides.forEach(({ a, s }) => {
+        const first = rows.find(r => r[s].score === 100);
+        if (!first) return;
+        svg.append('line').attr('x1', x(first.round)).attr('x2', x(first.round)).attr('y1', y(100)).attr('y2', H - mb)
+          .style('stroke', COLOR[a]).style('stroke-dasharray', '2 4').style('opacity', .8);
+        axisText(svg.append('text').attr('x', x(first.round) - 5).attr('y', a === 'planner' ? y(22) : y(10)).attr('text-anchor', 'end')
+          .text(`${NAME[a]} first 100: round ${first.round}`)).style('fill', COLOR[a]);
+      });
+    }
+    const ends = [];
+    sides.forEach(({ a, s }) => {
+      svg.append('path').datum(rows).attr('d', d3.line().x(r => x(r.round)).y(r => y(r[s][field])))
+        .style('fill', 'none').style('stroke', COLOR[a]).style('stroke-width', 2.5).style('stroke-linejoin', 'round').style('stroke-linecap', 'round');
+      svg.append('circle').attr('cx', x(last.round)).attr('cy', y(last[s][field])).attr('r', 4).style('fill', COLOR[a]);
+      ends.push({ a, y: y(last[s][field]), text: endText(a, s) });
+    });
+    ends.sort((p, q) => p.y - q.y);
+    if (ends[1].y - ends[0].y < 15) { const m = (ends[0].y + ends[1].y) / 2; ends[0].y = m - 7.5; ends[1].y = m + 7.5; }
+    ends.forEach(e => axisText(svg.append('text').attr('x', W - mr + 8).attr('y', e.y).attr('dy', '.32em').text(e.text)).style('fill', COLOR[e.a]));
+    const t = tip(el);
+    const rule = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', css('--muted')).attr('visibility', 'hidden');
+    const dots = sides.map(({ a }) => svg.append('circle').attr('r', 4.5).style('fill', COLOR[a]).attr('visibility', 'hidden'));
+    svg.append('rect').attr('x', ml).attr('y', mt).attr('width', W - ml - mr).attr('height', H - mt - mb).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const rd = Math.max(1, Math.min(D.rounds, Math.round(x.invert(px))));
+        const r = rows.find(q => q.round === rd);
+        rule.attr('x1', x(rd)).attr('x2', x(rd)).attr('visibility', 'visible');
+        t.innerHTML = '';
+        t.append(Object.assign(document.createElement('div'), { className: 't', textContent: `Round ${rd}` }));
+        sides.forEach(({ a, s }, i) => {
+          dots[i].attr('cx', x(rd)).attr('cy', y(r[s][field])).attr('visibility', 'visible');
+          const row = document.createElement('div');
+          row.innerHTML = `<span class="dot" style="--c:${COLOR[a]}"></span> `;
+          row.append(document.createTextNode(`${NAME[a]} ${fmt(r[s][field])}`));
+          t.append(row);
+        });
+        const sc = el.clientWidth / W; place(el, t, x(rd) * sc, Math.min(y(r.L[field]), y(r.R[field])) * sc);
+      })
+      .on('pointerleave', () => { t.hidden = true; rule.attr('visibility', 'hidden'); dots.forEach(d => d.attr('visibility', 'hidden')); });
+  }
+
+  function gcBuild(el, g, side, yMax) {
+    const H = 210;
+    const { svg, W } = svgFor(el, H);
+    const rows = g.per_round.map(r => ({ round: r.round, ...Object.fromEntries(BUILD.map(([k]) => [k, (r[side].holdings || {})[k] || 0])) }));
+    const yt = d3.scaleLinear([0, yMax], [1, 0]).nice().ticks(4);
+    const ml = textW(svg, yt.map(String)) + 12, mr = 4, mt = 8, mb = 26;
+    const x = d3.scaleBand(rows.map(r => r.round), [ml, W - mr]).padding(0.18);
+    const y = d3.scaleLinear([0, yMax], [H - mb, mt]).nice();
+    svg.append('g').selectAll('line').data(yt).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', d => y(d)).attr('y2', d => y(d)).style('stroke', css('--line'));
+    axisText(svg.append('g').selectAll('text').data(yt).join('text').attr('x', ml - 8).attr('y', d => y(d)).attr('dy', '.32em').attr('text-anchor', 'end').text(d => d));
+    axisText(svg.append('g').selectAll('text').data([1, 10, 20, 30].filter(v => v <= D.rounds)).join('text')
+      .attr('x', d => x(d) + x.bandwidth() / 2).attr('y', H - mb + 17).attr('text-anchor', 'middle').text((d, i) => (i === 0 ? `Round ${d}` : d)));
+    d3.stack().keys(BUILD.map(b => b[0]))(rows).forEach((layer, i) => {
+      svg.append('g').style('fill', css(BUILD[i][2])).selectAll('rect').data(layer).join('rect')
+        .attr('x', d => x(d.data.round)).attr('width', x.bandwidth())
+        .attr('y', d => y(d[1])).attr('height', d => Math.max(0, y(d[0]) - y(d[1])));
+    });
+    const t = tip(el);
+    svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', d => x(d.round)).attr('width', x.bandwidth())
+      .attr('y', mt).attr('height', H - mb - mt).style('fill', 'transparent')
+      .on('pointermove', (ev, d) => {
+        t.innerHTML = '';
+        t.append(Object.assign(document.createElement('div'), { className: 't', textContent: `Round ${d.round}` }));
+        BUILD.forEach(([k, label, v]) => {
+          if (!d[k]) return;
+          const row = document.createElement('div');
+          row.innerHTML = `<span class="dot" style="--c:${css(v)}"></span> `;
+          row.append(document.createTextNode(`${label} ${d[k]}`));
+          t.append(row);
+        });
+        const [px, py] = d3.pointer(ev, el); place(el, t, px, py);
+      })
+      .on('pointerleave', () => { t.hidden = true; });
+  }
+
+  function drawCenter() {
+    const g = games[selected];
+    document.getElementById('center-title').textContent = `The full game · Game ${g.game}`;
+    gcLines(document.getElementById('gc-score'), g, 'score', { height: 300, yMax: 100, cap: 100 });
+    gcLines(document.getElementById('gc-census'), g, 'census', { yMin: 0 });
+    gcLines(document.getElementById('gc-total'), g, 'total', { yMin: 0 });
+    gcLines(document.getElementById('gc-gold'), g, 'gold', { yMin: 0 });
+    const yMax = d3.max(g.per_round, r => Math.max(...['L', 'R'].map(s => BUILD.reduce((n, [k]) => n + ((r[s].holdings || {})[k] || 0), 0)))) || 1;
+    ['L', 'R'].forEach(s => {
+      const agent = s === 'L' ? g.left : g.right;
+      const h = document.getElementById(s === 'L' ? 'gc-build-l-title' : 'gc-build-r-title');
+      h.textContent = `${NAME[agent]} (${s === 'L' ? 'left' : 'right'} island)`;
+      h.style.color = COLOR[agent];
+      gcBuild(document.getElementById(`gc-build-${s}`), g, s, yMax);
+    });
+  }
+
+  // ---------- analysis ----------
+  function analysis() {
+    const P = S.planner, G = S.greedy;
+    const firstPerfect = (agent) => {
+      const r = games.map(g => (g.per_round.find(x => x[sideOf(g, agent)].score === 100) || {}).round).filter(Boolean);
+      return r.length ? Math.min(...r) : null;
+    };
+    const fp = firstPerfect('planner'), fg = firstPerfect('greedy');
+    const paras = [
+      `<b>The difference is patience.</b> Greedy buys whatever raises this round's score. The planner simulates every round left before it spends, so it saves when a bigger purchase next round is worth more and stops investing when the end is near. Over the series it made ${fmt(P.buys)} purchases to greedy's ${fmt(G.buys)}.`,
+      `<b>Small islands score big.</b> Every part of the score is divided by the population in hundreds. The planner's population peaked at ${fmt(P.peakPop)}, greedy's at ${fmt(G.peakPop)}. Schools help twice: a point each, and 0.3% off the birth rate. The planner built ${fmt(P.built.school || 0)} schools to greedy's ${fmt(G.built.school || 0)}.`,
+      `<b>Getting to 100.</b> ` + (fp ? `The planner's first perfect round came in round ${fp}` : `The planner never hit 100`)
+        + (fg ? `; greedy's in round ${fg}.` : `; greedy never did.`) + ` In all it posted ${P.perfect} perfect rounds to greedy's ${G.perfect}.`,
+      `<b>Money in the bank isn't points.</b> Greedy finished games with ${fmt(Math.round(G.gold / games.length))} gold unspent on average, the planner with ${fmt(Math.round(P.gold / games.length))}. Once every part of the score is capped, greedy has nothing it wants to buy.`,
+      `<b>Neither side played rough.</b> Both are economic agents: no rebels, no PT boats, no fishing. Those are the moves the LLM strategists of step 8b will get to try.`,
+    ];
+    document.getElementById('notes').innerHTML = paras.map(p => `<p>${p}</p>`).join('');
+  }
+
+  document.getElementById('method').textContent =
+    `Intellivision Utopia (Mattel, 1981) in MAME. Both islands played by code agents in lockstep, headless and unthrottled; `
+    + `${D.rounds} rounds of ${D.seconds} seconds each game, seeds ${games.map(g => g.seed).join(', ')}. Every number was read from the game's memory `
+    + `as each round ended; purchases come from the agents' command logs. Generated ${D.generated}.`;
+
+  function drawAll() { drawHeat(); drawForecast(); drawPop(); select(selected); }
+  analysis();
+  drawAll();
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawAll, 150); });
+})();
+</script>

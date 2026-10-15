@@ -111,6 +111,45 @@ def _slug(spec: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", spec.split("/")[-1] if spec.startswith("cmd:") else spec)[:40]
 
 
+def run_best_of(a: str, b: str, *, games: int, rounds: int, seconds: int, first_seed: int,
+                seed_spacing: int, series_dir: Path, on_game=None) -> dict:
+    """First to a majority of ``games`` wins. ``a`` takes the left island in game 1 and
+    the islands alternate every game. Lockstep, headless, unthrottled."""
+    need = games // 2 + 1
+    wins = {a: 0, b: 0}
+    played = []
+    for g in range(games):
+        if max(wins.values()) >= need:
+            break
+        left, right = (a, b) if g % 2 == 0 else (b, a)
+        seed = first_seed + seed_spacing * g
+        run_dir = series_dir / f"game{g + 1}-{_slug(left)}-vs-{_slug(right)}"
+        cfg = BridgeConfig(port=0, mechanism="block", speed=0, window=False)
+        agent_l, close_l = make_agent(left, "L", run_dir)
+        agent_r, close_r = make_agent(right, "R", run_dir)
+        try:
+            with mame_session(cfg, run_dir, watch_addresses(), RAM_RANGES) as server:
+                result = run_match(server, agent_l, agent_r, rounds=rounds, seconds=seconds, seed=seed)
+        finally:
+            close_l()
+            close_r()
+        write_artifacts(result, run_dir)
+        final = result.final or {"L": 0, "R": 0}
+        winner = None if final["L"] == final["R"] else (left if final["L"] > final["R"] else right)
+        if winner:
+            wins[winner] += 1
+        game = {"game": g + 1, "seed": seed, "left": left, "right": right, "final": final,
+                "winner": winner, "series": dict(wins), "run_dir": str(run_dir), "error": result.error}
+        played.append(game)
+        if on_game:
+            on_game(game)
+    champion = max(wins, key=wins.get) if max(wins.values()) >= need else None
+    summary = {"format": f"best of {games}", "a": a, "b": b, "rounds": rounds, "seconds": seconds,
+               "wins": wins, "champion": champion, "games": played}
+    (series_dir / "bestof.json").write_text(json.dumps(summary, indent=1) + "\n")
+    return summary
+
+
 def run_series(a: str, b: str, seeds: list[int], *, rounds: int, seconds: int, realtime: bool,
                series_dir: Path, on_game=None) -> SeriesReport:
     mechanism = "realtime" if realtime else "lockstep"
