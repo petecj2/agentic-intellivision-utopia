@@ -201,12 +201,15 @@ def _register_more() -> None:
     from .haiku import HaikuStrategist
     from .haiku_memory import HaikuMemory
     from .haiku_memory2 import HaikuMemory2
+    from .haiku_memory3 import HaikuMemory3, HaikuMemory3a
     from .planner import Planner
 
     REGISTRY[Planner.name] = Planner
     REGISTRY[HaikuStrategist.name] = HaikuStrategist
     REGISTRY[HaikuMemory.name] = HaikuMemory
     REGISTRY[HaikuMemory2.name] = HaikuMemory2
+    REGISTRY[HaikuMemory3.name] = HaikuMemory3
+    REGISTRY[HaikuMemory3a.name] = HaikuMemory3a
 
 
 _register_more()

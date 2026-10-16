@@ -128,3 +128,60 @@ def test_next_round_records_what_the_last_plan_did():
     a.act(obs(st, rnd=1))
     a.act(obs(st, rnd=2))
     assert a.notes[0]["bought"] == ["crops"] and "score_after" in a.notes[0]
+
+
+def slow_planner(monkeypatch, seconds):
+    """The planner taking longer than the Haiku timeout, as in the last 12 rounds of a 30-round game."""
+    import time
+    from agentic_utopia.agents import planner as P
+
+    real = P.sim_from  # once per decision (plan_round itself recurses)
+
+    def slow(*args, **kw):
+        time.sleep(seconds)
+        return real(*args, **kw)
+
+    monkeypatch.setattr(P, "sim_from", slow)
+
+
+def test_lockstep_waits_for_a_slow_planner_instead_of_buying_nothing(monkeypatch):
+    slow_planner(monkeypatch, 0.3)
+    c = FakeClient(reply({"buy": ["crops"], "rebels": 0, "fish": False, "reason": "x"}))
+    a = agent(c)
+    a.DECIDE_TIMEOUT = 0.05
+    cmd = a.act(obs(state()))
+    assert "fallback" not in a.notes[-1] and isinstance(cmd, Build) and cmd.item == "crops"
+
+
+def test_realtime_timeout_counts_only_the_haiku_call(monkeypatch):
+    import time
+
+    slow_planner(monkeypatch, 0.3)
+    c = FakeClient(reply({"buy": ["crops"], "rebels": 0, "fish": False, "reason": "x"}))
+    a = agent(c, realtime=True)
+    a.DECIDE_TIMEOUT = 0.2
+    st = state()
+    assert a.act(obs(st)) is None
+    time.sleep(0.25)                     # past the timeout, but still planning: keep waiting
+    assert a.act(obs(st)) is None or a.future is None
+    a.future and a.future.result(5)
+    assert a.act(obs(st)) is not None and "fallback" not in a.notes[-1]
+
+
+def test_realtime_timeout_falls_back_to_the_planners_plan_not_nothing():
+    import time
+
+    gate = threading.Event()             # Haiku never answers in time
+    c = FakeClient(reply({"buy": ["crops"], "rebels": 0, "fish": False, "reason": "x"}), gate=gate)
+    a = agent(c, realtime=True)
+    a.DECIDE_TIMEOUT = 0.1
+    st = state()
+    assert a.act(obs(st)) is None
+    while a.asked_at is None:
+        time.sleep(0.01)
+    time.sleep(0.15)
+    cmd = a.act(obs(st))
+    gate.set()
+    note = a.notes[-1]
+    assert note["fallback"] == "timed out waiting for Haiku" and note["suggestion"]
+    assert isinstance(cmd, (Build, Launch))

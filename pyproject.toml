@@ -16,6 +16,11 @@ dependencies = [
 [project.scripts]
 utopia-agent = "agentic_utopia.cli:main"
 
+[project.optional-dependencies]
+agentengine = [
+    "agent-engine-sdk-memory==0.11.9",
+]
+
 [dependency-groups]
 dev = ["pytest>=8.0"]
 

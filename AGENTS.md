@@ -10,12 +10,13 @@ uv run utopia-agent play --left greedy --right fisher     # one match, live wind
 uv run utopia-agent series greedy fisher --seeds 5        # both seats, several seeds
 ```
 
-Nine agents: five code **baselines** (build step 6); the **code-planner** (step
+Ten agents: five code **baselines** (build step 6); the **code-planner** (step
 8a), which looks ahead to the end of the game and is the comparison point for the LLM
 strategists; and three LLM strategists built on Claude Haiku 5.5 (step 8b): **haiku**;
 **haiku-memory**, which also remembers within a game and keeps a playbook of lessons
-across games; and **haiku-memory-2**, which splits that memory into measured facts,
-its own rules and similar past rounds. Any of them, or an agent written in another language, can also play from
+across games; **haiku-memory-2**, which splits that memory into measured facts,
+its own rules and similar past rounds; and **haiku-memory-3**, the same design with
+its memory in MongoDB Atlas Agent Engine. Any of them, or an agent written in another language, can also play from
 another process (section 6).
 
 ---
@@ -348,8 +349,12 @@ flowchart TD
 - **Timing is real.** It decides in a background thread: in realtime its seat does
   nothing until the answer arrives (4 s on average in its first game), but it never
   holds up the other seat. In lockstep the game waits for it.
-- **Failure is safe:** an API error, a refusal, an unusable answer or no answer
-  within 25 s falls back to the code-planner's suggestion for that round, logged.
+- **Failure is safe:** an API error, a refusal, an unusable answer, or in realtime no
+  answer within 25 s of asking Haiku, falls back to the code-planner's suggestion for
+  that round, logged. The suggestion is worked out first and kept, and the 25 s count
+  only the Haiku call; in lockstep there is no limit. (Until step 8b the limit covered
+  the planner too: in the last 12 rounds of a 30-round game the planner alone took
+  longer, and the fallback was an empty plan, so rounds 19-27 bought nothing.)
 - **Cost:** about $0.004 for a 10-round game.
 - **Weakness:** it mostly follows the code-planner's suggestion, so it inherits its
   economy, and its departures can be worse as well as better. Thinking time costs
@@ -444,21 +449,65 @@ flowchart TD
 - Files in `agent_memory/haiku-memory-2/` (`UTOPIA_HAIKU_MEMORY2_DIR` to move them);
   games run one after another, like haiku-memory.
 
+### haiku-memory-3
+
+**haiku-memory-2's design with its memory in MongoDB Atlas Agent Engine itself,
+through the `agent-engine-sdk-memory` SDK, run locally (`agentengine dev up`:
+MongoDB, the memory server and its proxy in Docker; see
+[agentengine-memory/README.md](agentengine-memory/README.md)).**
+
+```mermaid
+flowchart TD
+    A[Game starts] --> B["get_semantic: my rules<br/>(system prompt)"]
+    B --> C["Each round: build_context(query = the situation)<br/>Voyage embeddings + vector search over<br/>semantic, episodic and procedural memory"]
+    C --> D[Haiku plans the round with what came back]
+    D --> E["record_turn: the question and the answer"]
+    E --> F{Game over?}
+    F -- no --> C
+    F -- yes --> G["save_episode for every round,<br/>save_semantic for every fact (code-measured)"]
+    G --> H["Reflection: new rules,<br/>save_semantic(upsert) as &lt;scope&gt;.rules"]
+    E -. "in the background" .-> X["Agent Engine extraction (Claude Haiku 5.5)<br/>turns the recorded turns into memories of its own"]
+```
+
+- **The same agent as haiku-memory-2;** only where memory lives and how it is found
+  changes. Code still measures the facts; Agent Engine stores them, the round
+  records and the rules, and **chooses what the agent sees** each round.
+- **Workarounds for the preview** (SDK 0.11.9, CLI 0.1.120): fact labels and
+  procedure names are unique across the org, not per user, so both carry the memory
+  scope; procedures can't be updated by the local backend, so the rules are a
+  semantic memory replaced by upsert; taxonomic extraction failed every time with
+  Haiku 5.5, so it is off; new writes take seconds to become searchable, so the agent
+  waits 10 s after each game.
+- **What Agent Engine retrieved** (every context is in `contexts.jsonl`): about 12
+  facts and 2 past rounds a round, in 0.26 s. Vector search matches past rounds on
+  their wording more than their numbers: the rounds it returned had the same round
+  number 57% of the time, the same number of houses 66%, and differed by 23 gold and
+  21 points of score gap on average. It also returned the rules, already in the system
+  prompt.
+- **What its extraction added:** episodic summaries of each game; its semantic and
+  procedural passes extracted nothing in 20 games. It runs on our Anthropic key.
+- **haiku-memory-3a** is the same agent ending each game with a result turn, so Agent
+  Engine's extraction can link decisions to outcomes itself. Making extraction work
+  needed unique session IDs per scope, whole user/assistant exchanges, and
+  claude-sonnet-5 as the extraction model (Haiku 5.5 ran out of output budget);
+  custom extraction prompts are ignored locally. Extraction then costs about $1 per
+  30 x 60 game, roughly 70 times the agent. PLAN.md §7.11 has the details.
+
 ---
 
 ## 4. Side by side
 
-| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku | haiku-memory | haiku-memory-2 |
-|---|---|---|---|---|---|---|---|---|---|
-| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far | as haiku, plus measured facts, its own rules and similar past rounds |
-| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought | as haiku | as haiku |
-| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
-| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds | yes, and similar rounds from earlier games |
-| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to | when it chooses to | when it chooses to |
-| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to |
-| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
-| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island |
-| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists | a rule can still misread the fact it cites |
+| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | haiku | haiku-memory | haiku-memory-2 | haiku-memory-3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far | as haiku, plus measured facts, its own rules and similar past rounds | as haiku-memory-2, with what Agent Engine retrieves |
+| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | its planned set, once it has thought | as haiku | as haiku | as haiku |
+| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
+| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds | yes, and similar rounds from earlier games | yes, and retrieved past rounds |
+| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | when it chooses to | when it chooses to | when it chooses to | when it chooses to |
+| **Fishes** | no | no | no | yes | no | no | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to |
+| **Uses rebels or PT boats** | no | by chance | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
+| **Looks at the opponent** | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island |
+| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists | a rule can still misread the fact it cites | retrieval matches wording, not numbers |
 
 ---
 
@@ -501,6 +550,7 @@ seeds 500–545, after the fishing fix):
 | haiku | **14–6** | 538.6 (519.5) | **+19.1** | +5.3 to +33.0 | 45 | $0.08 |
 | haiku-memory | 14–6 | 535.6 (524.6) | +11.1 | −6.3 to +28.4 | 38 | $0.11 |
 | haiku-memory-2 | **17–3** | 555.2 (523.5) | **+31.8** | +15.2 to +48.3 | 41 | $0.10 |
+| haiku-memory-3 | 13–7 | 531.0 (523.6) | +7.3 | −7.7 to +22.3 | 38 | $0.15 + extraction |
 
 haiku-memory-2 did best, and **got better as it went**: +21.2 a game over its first
 10 games, +42.3 over the last 10 (plain haiku on the same games: +22.5, then +15.8).
@@ -509,6 +559,13 @@ that interval (−8.2 to +33.4) still includes zero. Its rules cited facts 12 ti
 reflection, never a made-up label, though one rule ("follow the planner by default")
 runs against the fact it cites (games departing from the planner more often did
 better).
+
+haiku-memory-3, the same design on Agent Engine, did worse than haiku-memory-2
+(game by game: −24.4, interval −44.6 to −4.3, behind in 13 of 20) and got worse as it
+went (+14.0, then +0.6). The likely reason is what retrieval chose: vector search
+over text found rounds that read alike rather than situations that were alike, and
+facts filled most of the token budget, where haiku-memory-2's formula always showed
+the three nearest situations by the numbers.
 
 Plain haiku beats the code-planner with an interval clear of zero; the margin is
 fishing, the one thing it does that the planner doesn't. Memory didn't add to that:

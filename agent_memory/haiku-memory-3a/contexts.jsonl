@@ -1,0 +1,10 @@
+{"game": 1, "round": 1, "query": "Round 1 of 10: 0 houses, 0 food items, 0 factories, 100 gold, level; opponent 0 houses. What should I buy, save or fish this round?", "latency": 0.43, "counts": {}, "context": ""}
+{"game": 1, "round": 2, "query": "Round 2 of 10: 1 houses, 3 food items, 0 factories, 21 gold, 15 ahead; opponent 1 houses. What should I buy, save or fish this round?", "latency": 0.186, "counts": {}, "context": ""}
+{"game": 1, "round": 3, "query": "Round 3 of 10: 1 houses, 2 food items, 0 factories, 41 gold, 23 ahead; opponent 1 houses. What should I buy, save or fish this round?", "latency": 0.181, "counts": {}, "context": ""}
+{"game": 1, "round": 4, "query": "Round 4 of 10: 1 houses, 1 food items, 0 factories, 60 gold, 29 ahead; opponent 1 houses. What should I buy, save or fish this round?", "latency": 0.187, "counts": {}, "context": ""}
+{"game": 1, "round": 5, "query": "Round 5 of 10: 2 houses, 1 food items, 0 factories, 16 gold, 19 ahead; opponent 2 houses. What should I buy, save or fish this round?", "latency": 0.158, "counts": {}, "context": ""}
+{"game": 1, "round": 6, "query": "Round 6 of 10: 2 houses, 3 food items, 0 factories, 23 gold, 24 ahead; opponent 2 houses. What should I buy, save or fish this round?", "latency": 0.283, "counts": {}, "context": ""}
+{"game": 1, "round": 7, "query": "Round 7 of 10: 2 houses, 2 food items, 0 factories, 36 gold, 28 ahead; opponent 2 houses. What should I buy, save or fish this round?", "latency": 0.159, "counts": {}, "context": ""}
+{"game": 1, "round": 8, "query": "Round 8 of 10: 2 houses, 1 food items, 0 factories, 42 gold, 27 ahead; opponent 2 houses. What should I buy, save or fish this round?", "latency": 0.227, "counts": {}, "context": ""}
+{"game": 1, "round": 9, "query": "Round 9 of 10: 2 houses, 2 food items, 0 factories, 46 gold, 27 ahead; opponent 2 houses. What should I buy, save or fish this round?", "latency": 0.159, "counts": {}, "context": ""}
+{"game": 1, "round": 10, "query": "Round 10 of 10: 2 houses, 3 food items, 1 factories, 17 gold, 30 ahead; opponent 2 houses. What should I buy, save or fish this round?", "latency": 0.162, "counts": {}, "context": ""}

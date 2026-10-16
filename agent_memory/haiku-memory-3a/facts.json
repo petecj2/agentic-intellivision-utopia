@@ -1,0 +1,50 @@
+{
+ "record.overall": {
+  "value": "won 1, lost 0; mean margin +30.0",
+  "evidence": "1 games"
+ },
+ "record.left_seat": {
+  "value": "won 1 of 1; mean margin +30.0",
+  "evidence": "1 games"
+ },
+ "fishing.per_round": {
+  "value": "5.5 gold a round fished (range 1 to 9); worth about 4.6 GDP points at census 1,000",
+  "evidence": "6 rounds"
+ },
+ "fishing.round_1": {
+  "value": "1.0 gold in round 1 vs 6.4 in later rounds",
+  "evidence": "1 + 5 rounds"
+ },
+ "fishing.per_10_seconds": {
+  "value": "2.5 gold per 10 seconds out",
+  "evidence": "6 rounds"
+ },
+ "fishing.boats_lost": {
+  "value": "a boat lost in 1 of 1 games (1 boats)",
+  "evidence": "1 games"
+ },
+ "crops.deaths_per_round": {
+  "value": "1.2 crops die per round (of 1.5 held)",
+  "evidence": "6 rounds"
+ },
+ "housing.second_house_by_round_6": {
+  "value": "second house bought by round 6: won 1 of 1 (mean +30.0); later or never: won 0 of 0 (mean +0.0)",
+  "evidence": "1 games"
+ },
+ "saving.round_margin": {
+  "value": "rounds saving (nothing bought, 25+ gold): mean round margin vs opponent +6.0; rounds buying: +2.3",
+  "evidence": "1 + 7 rounds"
+ },
+ "saving.next_round": {
+  "value": "after a saving round, your next round scored -2.0 more",
+  "evidence": "1 rounds"
+ },
+ "rebels.sent": {
+  "value": "rebels sent in 0 of 1 games",
+  "evidence": "1 games"
+ },
+ "endgame.final_round": {
+  "value": "mean final-round margin vs opponent +0.0",
+  "evidence": "1 games"
+ }
+}

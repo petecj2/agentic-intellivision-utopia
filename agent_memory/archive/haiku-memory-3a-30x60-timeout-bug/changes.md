@@ -1,0 +1,1 @@
+- v1 (2026-10-15 20:43, 2065-2269): First rules set after one loss: keep the planner's economy and early fishing, but stop idle gold, check that purchases land, and stop wasting gold on rebels. Based on saving.round_margin, crops.deaths_per_round, fishing.per_round, rebels.sent and the one game's record.

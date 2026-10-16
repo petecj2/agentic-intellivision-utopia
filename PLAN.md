@@ -947,3 +947,33 @@ rules citing them by label (`rules.md`, procedural), and every round recorded
 decision. Same seeds: **17–3, +31.8 a game (+15.2 to +48.3)**, $0.10; +21.2 over its
 first 10 games and +42.3 over the last 10. Paired against plain haiku: ahead in 14 of
 20, +12.6 a game, interval −8.2 to +33.4, so better is likely but not yet shown.
+
+**haiku-memory-3** (`agents/haiku_memory3.py`, `agentengine-memory/`): haiku-memory-2
+on MongoDB Atlas Agent Engine's memory SDK, local mode. Same seeds: **13–7, +7.3
+(−7.7 to +22.3)**; against haiku-memory-2 game by game −24.4 (−44.6 to −4.3); +14.0
+over its first 10 games, +0.6 over the last 10. Retrieval (`build_context`, Voyage
+vector search) returned rounds that read alike more than situations that were alike
+(same round number 57%, 23 gold apart on average) and mostly facts (12 of 14
+memories a round). Extraction added only episodic summaries. Preview workarounds in
+AGENTS.md. Agent calls $0.15; extraction on the same Anthropic key.
+
+**haiku-memory-3a** (Agent Engine left to link decisions to consequences): each game ends
+with a result turn (final score and every round's result) answered by Haiku's
+reflection. Getting Agent Engine's extraction to run on full games took four fixes,
+found one at a time: session IDs must be unique across scopes (the server keys each
+session's turn counter by org and session ID only; reused IDs stopped all snapshots);
+a snapshot takes only whole user/assistant exchanges; per-type extraction prompts are
+silently ignored by the local server; and claude-haiku-5-5 as the extraction model
+ran out of output budget on full games (it thinks by default), so extraction runs on
+claude-sonnet-5. With Sonnet it extracts one accurate episode per round, outcomes one
+round ahead, and in a 30-round game also facts that link decisions to results, but
+large snapshots still fail and retry. **Cost: about $1.05 of extraction per 30 x 60
+game** (credits $23.04 to $21.98), against about $0.015 for the agent.
+
+**The 30-round timeout bug (all Haiku agents):** the 25 s decision limit covered the
+code-planner's suggestion as well as the Haiku call; in the last 12 rounds of a
+30-round game the planner alone took longer, and the fallback was an empty plan, so
+rounds 19-27 bought nothing (lost 2,065-2,269). Fixed: the suggestion is kept, the
+limit counts only the Haiku call, and lockstep has no limit. Check game, plain haiku
+vs code-planner, 30 x 60, seed 500: **won 2,312-2,301**, 0 fallbacks, 6.4 minutes,
+$0.015, fishing 230 gold over 17 rounds.

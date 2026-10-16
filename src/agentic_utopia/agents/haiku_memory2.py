@@ -192,7 +192,7 @@ def describe_round(r: dict) -> str:
     standing = "level" if gap == 0 else f"{abs(gap)} {'ahead' if gap > 0 else 'behind'}"
     fished = r.get("fished_frames", 0) >= 300
     did = (f"bought {r['bought'] or 'nothing'}" + (", fished" if fished else ""))
-    fishing = f" (fishing earned {r['fishing_gold']})" if fished else ""
+    fishing = f" (fishing earned {r['fishing_gold']})" if fished and r.get("fishing_gold") is not None else ""
     result = "won" if r["game_margin"] > 0 else "lost" if r["game_margin"] < 0 else "drawn"
     return (f"- Game {r['game']}, round {r['round']} of {r['rounds_total']}: you had {r['houses']} houses, "
             f"{r['food']} food items, {r['factories']} factories, {r['gold_start']} gold, {standing}; "

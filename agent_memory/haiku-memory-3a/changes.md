@@ -1,0 +1,1 @@
+- v1 (2026-10-15 19:59, 561-531): First playbook written from the single v0 game: it adds fishing and housing timing rules and an endgame rule, and marks untested ideas. Based on fishing.per_round, housing.second_house_by_round_6 and saving.next_round from one game, with more evidence needed.

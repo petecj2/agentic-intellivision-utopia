@@ -33,7 +33,6 @@ from pathlib import Path
 from ..config import PROJECT_ROOT
 from ..game import economy as eco
 from ..game.rules import COSTS
-from . import planner as P
 from .base import Observation
 from .haiku import HaikuStrategist, call_cost, round_message
 from .haiku_prompt import PLAN_SCHEMA, SYSTEM_PROMPT
@@ -117,11 +116,7 @@ class HaikuMemory(HaikuStrategist):
 
     def _decide(self, obs: Observation) -> dict:
         self._close_previous_round(obs)
-        sim = P.sim_from(obs)
-        rounds_left = obs.rounds_total - obs.round + 1
-        depth = P.Planner.DEPTH if rounds_left <= P.Planner.DEEP_WITHIN else 1
-        suggestion, predicted = P.plan_round(sim, rounds_left, depth=depth)
-        score_if_nothing = P.score_and_next(sim)[0]
+        suggestion, predicted, score_if_nothing = self._plan_advice(obs)
         message = round_message(obs, suggestion, obs.me.total_score + predicted, score_if_nothing, history=[])
         message += self._round_context(obs)
         note = {"round": obs.round, "suggestion": list(suggestion), "predicted_total": obs.me.total_score + predicted,
@@ -131,7 +126,7 @@ class HaikuMemory(HaikuStrategist):
                                      **self._round_features(obs)}
         # Append-only: earlier turns are never edited, so cache and thinking stay valid.
         self.conversation.append({"role": "user", "content": message})
-        t0 = time.monotonic()
+        t0 = self.asked_at = time.monotonic()
         try:
             response = self.client.messages.create(
                 model=self.MODEL, max_tokens=self.MAX_TOKENS, system=self._system(),

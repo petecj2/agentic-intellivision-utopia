@@ -9,8 +9,14 @@ first round only the round's state is paid at full price.
 
 Timing is real: the decision runs in a background thread. In realtime the seat does
 nothing until the answer arrives, so slow thinking costs game time; in lockstep the
-game waits. If the call fails (error, timeout, refusal, unusable answer) the seat
-falls back to the planner's suggestion for that round, and says so in its notes.
+game waits for the whole decision, however long. If the call fails (error, refusal,
+unusable answer, or in realtime no answer within DECIDE_TIMEOUT of asking Haiku) the
+seat falls back to the planner's suggestion for that round, and says so in its notes.
+
+The planner's suggestion is worked out first and kept (``advice``), and the timeout
+counts only the Haiku call: in the last 12 rounds of a 30-round game the planner
+alone can take longer than the timeout, which used to fall back to an empty plan and
+buy nothing for nine rounds (step 8b, the first 30x60 game).
 
 Every decision is logged in ``notes`` (reason, plan, latency, tokens, cost), which
 the match records under ``agent_notes``.
@@ -100,7 +106,7 @@ class HaikuStrategist(Agent):
     MODEL = MODEL
     EFFORT = "medium"           # Claude Haiku 5.5's default
     MAX_TOKENS = 6000           # adaptive thinking + a short JSON answer
-    DECIDE_TIMEOUT = 25.0       # seconds; then fall back to the planner for this round
+    DECIDE_TIMEOUT = 25.0       # seconds of waiting for Haiku (realtime only); then the planner's plan
 
     def __init__(self, client=None) -> None:
         self._client = client   # injected in tests; created lazily otherwise
@@ -116,6 +122,8 @@ class HaikuStrategist(Agent):
         self.pending_note: dict | None = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="haiku")
         self.spent = 0.0
+        self.advice: dict | None = None        # this round's planner suggestion, once worked out
+        self.asked_at: float | None = None     # when this round's Haiku call started
 
     def set_mechanism(self, mechanism: str) -> None:
         self.blocking = mechanism != "realtime"
@@ -130,17 +138,27 @@ class HaikuStrategist(Agent):
 
     # -- the decision ----------------------------------------------------------
 
-    def _decide(self, obs: Observation) -> dict:
-        """Runs in the background thread: planner advice, then one Haiku call."""
+    def _plan_advice(self, obs: Observation) -> tuple[tuple[str, ...], int, int]:
+        """The planner's suggestion for this round, kept in ``advice`` for any fallback."""
         sim = P.sim_from(obs)
         rounds_left = obs.rounds_total - obs.round + 1
         depth = P.Planner.DEPTH if rounds_left <= P.Planner.DEEP_WITHIN else 1
         suggestion, predicted = P.plan_round(sim, rounds_left, depth=depth)
-        score_if_nothing = P.score_and_next(sim)[0]
+        self.advice = {"round": obs.round, "suggestion": list(suggestion),
+                       "predicted_total": obs.me.total_score + predicted}
+        return suggestion, predicted, P.score_and_next(sim)[0]
+
+    def _fallback_note(self, obs: Observation, why: str) -> dict:
+        advice = self.advice if self.advice and self.advice["round"] == obs.round else {}
+        return {"round": obs.round, "suggestion": advice.get("suggestion", []), "fallback": why}
+
+    def _decide(self, obs: Observation) -> dict:
+        """Runs in the background thread: planner advice, then one Haiku call."""
+        suggestion, predicted, score_if_nothing = self._plan_advice(obs)
         history = [n for n in self.notes if "score_after" in n]
         message = round_message(obs, suggestion, obs.me.total_score + predicted, score_if_nothing, history)
         note = {"round": obs.round, "suggestion": list(suggestion), "predicted_total": obs.me.total_score + predicted}
-        t0 = time.monotonic()
+        t0 = self.asked_at = time.monotonic()
         try:
             response = self.client.messages.create(
                 model=self.MODEL,
@@ -199,6 +217,7 @@ class HaikuStrategist(Agent):
                                       rebels=done.count("rebels"), fish="fish" in done)
             self.planned_round = obs.round
             self.queue = []
+            self.advice = self.asked_at = None
             self.future = self._pool.submit(self._decide, obs)
             self.started = time.monotonic()
             cur = obs.state.cursors.get(obs.side)
@@ -206,17 +225,15 @@ class HaikuStrategist(Agent):
                 return Anchor(obs.side)  # last round's fishing boat: bring the cursor back first
 
         if self.future is not None:
-            if self.blocking:
+            if self.blocking or self.future.done():  # lockstep: the game waits for the whole decision
                 try:
-                    note = self.future.result(timeout=self.DECIDE_TIMEOUT)
+                    note = self.future.result()
                 except Exception as exc:
-                    note = {"round": obs.round, "suggestion": [], "fallback": f"timed out: {exc!r}"}
-            elif self.future.done():
-                note = self.future.result()
-            elif time.monotonic() - self.started > self.DECIDE_TIMEOUT:
-                note = {"round": obs.round, "suggestion": [], "fallback": "timed out"}
+                    note = self._fallback_note(obs, f"decision failed: {type(exc).__name__}: {exc}")
+            elif self.asked_at is not None and time.monotonic() - self.asked_at > self.DECIDE_TIMEOUT:
+                note = self._fallback_note(obs, "timed out waiting for Haiku")
             else:
-                return None  # still thinking: real time passes
+                return None  # still planning or thinking: real time passes
             self.future = None
             self.spent += note.get("cost", 0.0)
             self._queue_plan(obs, note)
