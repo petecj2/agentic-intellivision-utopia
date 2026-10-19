@@ -7,7 +7,7 @@ This is the sibling of [`../agentic-pac-man`](../agentic-pac-man), and deliberat
 reuses its architecture and its hard-won lessons. **Steps 0–7 and 8a are done and
 passed** (§7.1–7.9), and 8b is mostly done: Claude Haiku 5.5 strategists with and
 without memory (§7.11–7.12). Since 2026-10-19 this is the main project (Pac-Man is
-paused). **What comes next, and the research question behind it, is §11.**
+paused). **The current plan, and the research question behind it, is §11.**
 
 > **Status of the facts below.** Each fact is tagged with where it came from:
 > **[verified]** observed in MAME during step 0 (§7.1), **[manual]** the published
@@ -395,7 +395,7 @@ Each step has a concrete definition of done, as in the Pac-Man project.
      **Done; passed.** Results in §7.9.
    - **8b.** Then LLM strategists over the same tactics and motor layers: Claude models, Jev,
      local Ollama models. **Haiku and its memory variants done** (§7.11); the 30-round
-     results and the fishing control are §7.12. Other models: §11.
+     results and the fishing control are §7.12. Other models: the current plan, §11.
 9. **Tournament:** round-robin, Elo, confidence intervals, sample sizes from the
    measured variance.
 
@@ -1060,54 +1060,93 @@ and was thrown away; its scores were unaffected and were re-run anyway).
 
 ---
 
-## 11. Next steps (agreed 2026-10-19)
+## 11. Current plan (2026-10-19)
 
-**The research question.** Does some form of agentic memory make an agent play
-better, **whatever the model underneath**? So far: haiku-memory-2 (facts measured by
-code, rules that cite them, similar past rounds) beat plain haiku in 14 of 20 short
-games, +12.6 a game, but the interval (−8.2 to +33.4) includes zero; at 30 × 60 it did
-worse than plain haiku (§7.12). Memory on Agent Engine did worse than the files. So
-the claim is plausible and unproven. Proving it needs memory vs no memory on the
-**same model, seeds and seats**, for **more than one model**, with enough games for an
-interval clear of zero.
+This is the plan the project is following now. §11.1 logs the work done under it.
 
-| # | Step | API cost | Time | Status |
+### The research question
+
+Does agentic memory make an agent play better, **whatever the model underneath**?
+Proving it needs memory against no memory on the **same model, seeds and seats**, for
+**more than one model**, with enough games for an interval clear of zero, against a
+control that is hard to beat.
+
+### Where it stands
+
+**The control is code-planner-fish**: the code-planner plus fishing. It beats the
+code-planner 14–6 (+24.4) at 10 × 30 s and 8–2 (+51.8) at 30 × 60 s (§7.12), and it
+matches plain Haiku, whose whole lead over the code-planner was fishing.
+
+Each agent compared game by game with code-planner-fish (10 × 30 s, seeds 500–545,
+both seats). The Haiku agents played the code-planner, not code-planner-fish, so
+these comparisons are indirect; step B plays them against code-planner-fish directly.
+
+| Agent | Memory | Gain over code-planner-fish | 95% interval | Ahead in |
 |---|---|---|---|---|
-| 1 | 30 × 60 write-up, crashed game, tidy this file | $0.02 | — | **done**, §7.12 |
-| 2 | code-planner-fish, the control to beat | none | — | **done**, §7.12 |
-| A | Fishing advisor (`-fa` agents), population facts, model-free memory arm, local models via Ollama, analysis tool, anchor fix | none | — | **done**, §11.1 |
-| A2 | **Model-free learning from not knowing:** code-planner-fish-memory starting with no fishing knowledge (expects 0 gold), 4 copies × 16 games against code-planner-fish. Memory should discover fishing; the control without memory never fishes | none | ~30 min | next |
-| B | **Haiku:** haiku-fa against haiku-memory-2-fa (4 copies × 16 games), both against code-planner-fish, 10 × 30, paired by seed and seat | ~$0.60 | ~1 h | needs approval |
-| C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | adapter done |
-| C2 | **Sonnet 5.5:** the same pair, ~40 games an arm (one game first to measure cost) | ~$8–12 | ~1.5 h | after B |
-| D | **Long games:** the winning pair at 30 × 60 on Haiku, 20 games an arm | ~$0.70 | ~1 h | after B |
-| 3 | Why long games flip | none | — | started, §7.12: schools, population, pirates |
+| haiku | none | −5.2 | −21.4 to +10.9 | 10 of 20 |
+| haiku-memory | one playbook | −13.3 | −34.2 to +7.5 | 9 of 20 |
+| **haiku-memory-2** | measured facts, cited rules, similar rounds | **+7.3** | −13.7 to +28.4 | **13 of 20** |
+| haiku-memory-3 | on Agent Engine | −17.1 | −39.2 to +5.0 | 6 of 20 |
+| haiku-memory-3a | on Agent Engine, with outcomes | −8.4 | −32.6 to +15.7 | 10 of 20 |
+| code-planner-fish-memory | its own fishing numbers, no model | −7.9 | −19.1 to +3.3 | 30 of 64 |
+
+- **At 30 × 60 s** (10 games each): haiku −87.9 and haiku-memory-2 −167.5 against
+  code-planner-fish. Both LLMs lose long games through too few schools and a
+  runaway population (§7.12).
+- **Memory against no memory, same model** (Haiku, both against the code-planner):
+  haiku-memory-2 is +12.6 a game better than plain haiku at 10 × 30 s, ahead in 14 of
+  20, interval −6.9 to +32.1. At 30 × 60 s it was −79.6 over 10 games, too few to say.
+- **The model-free arm learned nothing new.** What it measured (0.20–0.22 gold a
+  second out fishing, 22–23 seconds out a round) is what code-planner-fish already
+  assumes, because those constants came from haiku-memory-2's facts. A fair test has
+  to start from not knowing (step A2).
+
+**In short:** memory has helped once, with haiku-memory-2's design, and not yet
+clearly. Memory that only relearns what the agent already knows adds nothing.
+
+### The plan
+
+| Step | What | API cost | Time | Status |
+|---|---|---|---|---|
+| 1 | 30 × 60 write-up, the crashed game, tidy this file | $0.02 | — | **done**, §7.12 |
+| 2 | code-planner-fish, the control | none | — | **done**, §7.12 |
+| A | Fishing-advisor agents (`-fa`), population facts, model-free memory arm, local models via Ollama, analysis tool, anchor fix | none | — | **done**, §11.1 |
+| **A2** | **Learning from not knowing:** code-planner-fish-memory starts expecting no gold from fishing; 4 copies × 16 games against code-planner-fish. With memory it should discover fishing; without memory it never would | none | ~30 min | **next** |
+| **B** | **Haiku:** haiku-fa against haiku-memory-2-fa (4 copies × 16 games), both against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.60 | ~1 h | needs approval |
+| C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
+| C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
+| D | **Long games:** the stronger pair at 30 × 60 s on Haiku, 20 games an arm | ~$0.70 | ~1 h | after B |
+| 3 | Why long games flip | none | — | started (§7.12): schools, population, pirates |
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
 | 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
 | 7 | Step 9 tournament: round-robin, Elo, intervals | depends | — | open |
 
-Budget: B + C2 + D is about $9–13 of the $20.16 in API credit; A2 and C1 cost nothing.
+**Budget:** B, C2 and D come to about $9–13 of the $20.16 in API credit; A2 and C1
+cost nothing. Every API run gets a cost estimate and approval first.
 
-**How the memory question gets tested** (a sketch, to settle before spending):
+### How each step tests memory
 
-- **Pairs, not ladders.** For each model M: M alone against M with memory, both
-  against the same fixed opponent (code-planner-fish, now the stronger control: §7.12) on
-  the same seeds and seats, compared game by game.
-- **More than one model.** Haiku 5.5 first (cheap, done once already), then at least
-  one model that is stronger (Sonnet) and one that is weaker or local (an Ollama
-  model). "Independent of model" means the paired gain holds for all of them.
-- **A code agent with memory too.** code-planner-fish with the same measured facts
-  fed back into its simulator (fishing gold a round, crop deaths, boats lost) asks the
-  same question with no model at all.
-- **The memory that won so far.** haiku-memory-2's split (code-measured facts, cited
-  rules, nearest rounds by the numbers) is the design to carry across models. Rules
-  tagged `[untested]` caused the 30-round blowouts (§7.12), so a rule should not steer
-  play until a fact supports it.
-- **Both game lengths.** 10 × 30 s for numbers of games, 30 × 60 s because that is
-  where the plain LLM loses its edge.
-- **Sample size.** At 10 × 30 the paired margin's sd was about 47 a game, so ~60 games
-  per pair resolve a 12-point gain. Memory agents can't run in parallel (they share a
-  folder), so a pair costs hours, and API cost per model needs approval first.
+- **Pairs, not ladders.** For each model: the model alone (`haiku-fa`) against the same
+  model with memory (`haiku-memory-2-fa`), both against code-planner-fish, on the same
+  seeds and seats, compared game by game (`tools/memory_curve.py`).
+- **Both arms get the same advice.** Both are advised by code-planner-fish, so a gain
+  can only come from the model and its memory.
+- **More than one model.** Haiku 5.5 (B), a local model (C1) and Sonnet 5.5 (C2): any
+  strategist runs on a local model as `<agent>@ollama:<model>`. "Independent of model"
+  means the paired gain holds on each of them.
+- **No model at all.** code-planner-fish-memory (A2) asks the same question of code.
+- **Learning curves.** Memory runs as 4 separate copies, each with its own folder, so
+  they run side by side and each gives a curve: a copy's second half of games against
+  its first. Memory should improve over games; no memory shouldn't.
+- **The memory design to carry across models** is haiku-memory-2's: facts measured by
+  code, rules that cite them, and the nearest past rounds by the numbers, now with
+  school and census facts. A rule tagged `[untested]` caused the 30-round blowouts, so
+  no rule should steer play until a fact supports it.
+- **Both game lengths.** 10 × 30 s for numbers of games; 30 × 60 s (D) because that is
+  where the plain LLM fails.
+- **Sample size.** At 10 × 30 s the paired margin's sd is about 45 a game, so ~60
+  games an arm resolve a 12-point gain. If B shows a larger effect, later steps need
+  fewer games.
 
 ### 11.1 Phase A progress (2026-10-19)
 
