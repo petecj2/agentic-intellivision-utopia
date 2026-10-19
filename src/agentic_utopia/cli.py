@@ -224,7 +224,12 @@ def cmd_agents(args: argparse.Namespace) -> int:
 def _check_agents(*specs: str) -> bool:
     from .agents.baselines import REGISTRY
 
+    from .agents.ollama import parse_spec
+
     for spec in specs:
+        local = parse_spec(spec)
+        if local and local[0] in REGISTRY:
+            continue
         if spec not in REGISTRY and not spec.startswith("cmd:"):
             print(f"unknown agent {spec!r}; see `utopia-agent agents`, or use cmd:<command>", file=sys.stderr)
             return False
@@ -232,7 +237,9 @@ def _check_agents(*specs: str) -> bool:
 
 
 def _label(spec: str) -> str:
-    return "external" if spec.startswith("cmd:") else spec
+    import re
+
+    return "external" if spec.startswith("cmd:") else re.sub(r"[^A-Za-z0-9_.-]+", "-", spec)
 
 
 def cmd_play(args: argparse.Namespace) -> int:

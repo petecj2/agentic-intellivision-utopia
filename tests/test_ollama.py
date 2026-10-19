@@ -1,0 +1,49 @@
+"""Local models: the Ollama client stands in for the Anthropic one (no network)."""
+
+import io
+import json
+from types import SimpleNamespace
+
+from agentic_utopia.agents import ollama
+from agentic_utopia.agents.ollama import OllamaClient, make_local, parse_spec
+
+
+def fake_urlopen(captured, answer='{"buy": ["crops"], "rebels": 0, "fish": true, "reason": "r"}', done="stop"):
+    def urlopen(req, timeout=None):
+        captured.append(json.loads(req.data))
+        return io.BytesIO(json.dumps({"message": {"content": answer}, "done_reason": done,
+                                      "prompt_eval_count": 3000, "eval_count": 80}).encode())
+    return urlopen
+
+
+def test_it_translates_an_anthropic_style_request(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ollama.urllib.request, "urlopen", fake_urlopen(sent))
+    r = OllamaClient("qwen3:4b").messages.create(
+        model="ignored", max_tokens=6000,
+        system=[{"type": "text", "text": "RULES", "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": "MEM"}],
+        messages=[{"role": "user", "content": "round 1"},
+                  {"role": "assistant", "content": [SimpleNamespace(type="thinking", thinking=""),
+                                                    SimpleNamespace(type="text", text='{"buy": []}')]},
+                  {"role": "user", "content": "round 2"}],
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": {"type": "object"}}})
+    body = sent[0]
+    assert body["model"] == "qwen3:4b" and body["format"] == {"type": "object"}
+    assert body["messages"][0] == {"role": "system", "content": "RULES\n\nMEM"}
+    assert body["messages"][2] == {"role": "assistant", "content": '{"buy": []}'}
+    assert r.stop_reason == "end_turn" and json.loads(r.content[0].text)["fish"] is True
+    assert r.usage.input_tokens == 0 and r.usage.local_input_tokens == 3000  # no API cost logged
+
+
+def test_a_cut_off_answer_reads_as_max_tokens(monkeypatch):
+    monkeypatch.setattr(ollama.urllib.request, "urlopen", fake_urlopen([], done="length"))
+    assert OllamaClient("m").messages.create(messages=[{"role": "user", "content": "x"}]).stop_reason == "max_tokens"
+
+
+def test_specs_pick_the_agent_and_a_memory_folder_per_model():
+    assert parse_spec("haiku-fa@ollama:qwen3.6:35b-a3b") == ("haiku-fa", "qwen3.6:35b-a3b")
+    assert parse_spec("haiku-fa") is None
+    plain = make_local("haiku-fa@ollama:qwen3:4b")
+    assert plain.FISH_ADVISOR and isinstance(plain.client, OllamaClient) and plain.MODEL == "qwen3:4b"
+    mem = make_local("haiku-memory-2-fa@ollama:qwen3:4b")
+    assert mem.memory_dir.name == "haiku-memory-2-fa@qwen3-4b"

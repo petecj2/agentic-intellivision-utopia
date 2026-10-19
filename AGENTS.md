@@ -701,6 +701,20 @@ sequenceDiagram
   seat, played **exactly the same game** as in process: all 690 RAM checkpoints
   matched, with the same 156 inputs on the same frames.
 
+### Local models
+
+Any LLM strategist can play on a local Ollama model instead of Claude Haiku 5.5: add
+`@ollama:<model>` to its name.
+
+```
+uv run utopia-agent play --left "haiku-fa@ollama:qwen3.6:35b-a3b" --right code-planner-fish --headless
+```
+
+`agents/ollama.py` gives the agent a client that speaks to Ollama but looks like the
+Anthropic one, so the memory agents run unchanged, each model with its own memory
+folder. A decision takes 37–45 s on qwen3.6:35b-a3b and 81–89 s on qwen3:4b (M5 Max),
+so run them in lockstep.
+
 ## 7. Adding an agent
 
 1. Subclass `Agent` (`agents/base.py`): set `name`, implement `act(obs)` to return a

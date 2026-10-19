@@ -1128,7 +1128,19 @@ Done, with tests (173 pass), no API spend:
   longer). In lockstep that is about 7 and 14 minutes for a 10 × 30 game: 60 games is
   7–14 hours per model, so local runs are overnight runs. Both answered valid plans.
 
-Not done yet: **memory as a separate layer** that wraps any strategist (the Haiku
-memory agents still subclass the Haiku strategist), and a local-model strategist
-(Ollama adapter). Both are needed before Phase C1.
+- **Local models** (`agents/ollama.py`): any LLM strategist runs on an Ollama model
+  by spec, `<agent>@ollama:<model>`, e.g. `haiku-memory-2-fa@ollama:qwen3.6:35b-a3b`.
+  The Ollama client takes the Anthropic client's arguments and returns its response
+  shape, so the memory agents work on any model unchanged; a memory agent on a local
+  model gets its own folder (`agent_memory/<agent>@<model>`). This does most of what
+  "memory as a separate layer" was for: the same memory code, any model.
+- **Analysis** (`tools/memory_curve.py`): memory series against a no-memory control,
+  game by game on the same seeds and seats, with the learning curve (first half of
+  each copy's games against its second half).
+- **First model-free run started** (4 copies of code-planner-fish-memory, 16 games
+  each, seeds 600–755, against code-planner-fish; control: code-planner-fish against
+  itself on the same seeds and seats).
+
+Not done: the strategist classes are still named after Haiku (the model is now a
+client, so this is naming, not function); a Sonnet run needs only the model name.
 
