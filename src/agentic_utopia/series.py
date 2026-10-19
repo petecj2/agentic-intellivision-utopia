@@ -217,9 +217,11 @@ def run_best_of(a: str, b: str, *, games: int, rounds: int, seconds: int, first_
 
 
 def run_series(a: str, b: str, seeds: list[int], *, rounds: int, seconds: int, realtime: bool,
-               series_dir: Path, on_game=None, view: str = "player") -> SeriesReport:
+               series_dir: Path, on_game=None, view: str = "player", workers: int = 1) -> SeriesReport:
     mechanism = "realtime" if realtime else "lockstep"
     report = SeriesReport(a, b, rounds, seconds, mechanism)
+    if workers > 1:
+        return _run_series_parallel(report, seeds, series_dir, on_game, view, workers, realtime)
     for seed in seeds:
         for left, right in ((a, b), (b, a)):
             run_dir = series_dir / f"seed{seed}-{_slug(left)}-vs-{_slug(right)}"
@@ -239,6 +241,30 @@ def run_series(a: str, b: str, seeds: list[int], *, rounds: int, seconds: int, r
             report.games.append(game)
             if on_game:
                 on_game(game)
+    (series_dir / "series.json").write_text(json.dumps(report.to_dict(), indent=1) + "\n")
+    (series_dir / "report.txt").write_text(report.text() + "\n")
+    return report
+
+
+def _run_series_parallel(report: SeriesReport, seeds: list[int], series_dir: Path, on_game, view: str,
+                         workers: int, realtime: bool) -> SeriesReport:
+    """run_series with up to ``workers`` games at once, one process each. Only for agents
+    that keep no memory between games: games sharing a memory folder must run in order."""
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    a, b = report.a, report.b
+    specs = [{"game": i, "left": left, "right": right, "seed": seed, "rounds": report.rounds,
+              "seconds": report.seconds, "realtime": realtime, "view": view,
+              "run_dir": str(series_dir / f"seed{seed}-{_slug(left)}-vs-{_slug(right)}")}
+             for i, (seed, (left, right)) in enumerate((seed, pair) for seed in seeds for pair in ((a, b), (b, a)))]
+    done = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for f in as_completed([pool.submit(play_one, spec) for spec in specs]):
+            g = f.result()
+            done[g["game"]] = game = SeriesGame(g["seed"], g["left"], g["right"], g["final"], g["run_dir"], g["error"])
+            if on_game:
+                on_game(game)
+    report.games = [done[i] for i in sorted(done)]
     (series_dir / "series.json").write_text(json.dumps(report.to_dict(), indent=1) + "\n")
     (series_dir / "report.txt").write_text(report.text() + "\n")
     return report

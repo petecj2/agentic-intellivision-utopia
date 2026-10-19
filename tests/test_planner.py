@@ -84,3 +84,79 @@ def test_a_boat_out_fishing_still_counts_as_owned():
     sim = P.sim_from(Observation(1000, "L", 3, 10, 30, 25, st))
     assert sim.fishing_boats == 1
     assert "fishing_boat" not in P.plan_round(sim, 8, depth=1)[0]  # doesn't suggest a second one
+
+
+# -- code-planner-fish -------------------------------------------------------------
+
+def _fish_obs(st, timer=28, rnd=1, rounds=10):
+    from agentic_utopia.agents.base import Observation
+    return Observation(1000, "L", rnd, rounds, 30, timer, st)
+
+
+def _fishing_planner():
+    a = P.FishingPlanner()
+    a.reset("L", 10, 30, seed=7)
+    return a
+
+
+def test_without_fishing_gold_the_simulator_is_unchanged():
+    # The code-planner's own plans can't change: fish_gold is 0 for it, and an int.
+    s = P.Sim(factories=2, fishing_boats=1, crops=(0.0, 1.0), gold=60)
+    score, nxt = P.score_and_next(s)
+    assert isinstance(nxt.gold, int) and nxt.gold == 60 + 4 * 2 + 1 + 10
+
+
+def test_fishing_gold_counts_as_income_and_gdp_only_with_a_boat():
+    s = P.Sim(factories=1, fishing_boats=1, gold=0, fish_gold=4.6)
+    score_fish, nxt_fish = P.score_and_next(s)
+    score_none, nxt_none = P.score_and_next(P.Sim(factories=1, fishing_boats=1, gold=0))
+    assert nxt_fish.gold == pytest.approx(nxt_none.gold + 4.6)
+    assert score_fish >= score_none
+    no_boat = P.Sim(factories=1, gold=0, fish_gold=4.6)
+    assert P.score_and_next(no_boat)[1].gold == P.score_and_next(P.Sim(factories=1, gold=0))[1].gold
+
+
+def test_fishing_planner_expects_more_from_longer_rounds():
+    a, b = P.FishingPlanner(), P.FishingPlanner()
+    a.reset("L", 10, 30)
+    b.reset("L", 30, 60)
+    assert 4 < a.fish_gold < 5.5 and 9.5 < b.fish_gold < 12  # measured: 4.9 and 10.5 a round fished
+
+
+def test_fishing_planner_buys_a_boat_in_round_one():
+    import sys
+    sys.path.insert(0, "tests")
+    from test_agents import state
+
+    a = _fishing_planner()
+    a.act(_fish_obs(state()))
+    assert "fishing_boat" in a.last_plan["buy"]
+
+
+def test_fishing_planner_takes_its_boat_out_once_the_purchases_are_done():
+    import sys
+    sys.path.insert(0, "tests")
+    from test_agents import state
+    from agentic_utopia.game.rules import HARBOUR
+    from agentic_utopia.game.state import Boat
+    from agentic_utopia.motor.commands import ChaseFish, TakeBoat
+
+    a = _fishing_planner()
+    a.planned_round, a.queue = 1, []
+    boat = Boat("L", "fishing_boat", *HARBOUR["L"])
+    assert isinstance(a.act(_fish_obs(state(boats=[boat]))), TakeBoat)
+    cmd = a.act(_fish_obs(state(cursor=("fishing_boat", 30, 60))))
+    assert isinstance(cmd, ChaseFish)
+    assert a.act(_fish_obs(state(cursor=("fishing_boat", 30, 60)))) is None  # once a round
+
+
+def test_fishing_planner_anchors_last_rounds_boat_before_planning():
+    import sys
+    sys.path.insert(0, "tests")
+    from test_agents import state
+    from agentic_utopia.motor.commands import Anchor
+
+    a = _fishing_planner()
+    a.planned_round = 1
+    assert isinstance(a.act(_fish_obs(state(cursor=("fishing_boat", 30, 60)), rnd=2)), Anchor)
+    assert a.planned_round == 1  # plans once the cursor is back

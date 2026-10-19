@@ -107,6 +107,7 @@ class HaikuStrategist(Agent):
     EFFORT = "medium"           # Claude Haiku 5.5's default
     MAX_TOKENS = 6000           # adaptive thinking + a short JSON answer
     DECIDE_TIMEOUT = 25.0       # seconds of waiting for Haiku (realtime only); then the planner's plan
+    API_TIMEOUT = 120.0         # seconds per API attempt (the SDK retries twice), in any mode
 
     def __init__(self, client=None) -> None:
         self._client = client   # injected in tests; created lazily otherwise
@@ -133,7 +134,9 @@ class HaikuStrategist(Agent):
         if self._client is None:
             import anthropic  # the first runtime dependency; only the LLM rung needs it
 
-            self._client = anthropic.Anthropic()  # ANTHROPIC_API_KEY, loaded from .env by config
+            # ANTHROPIC_API_KEY, loaded from .env by config. A call that hangs falls back to the
+            # planner instead of stalling the game: one took 610 s at the default 10 minutes.
+            self._client = anthropic.Anthropic(timeout=self.API_TIMEOUT)
         return self._client
 
     # -- the decision ----------------------------------------------------------

@@ -38,8 +38,11 @@ local PRESS_FRAMES = tonumber(os.getenv("UTOPIA_BRIDGE_PRESS_FRAMES") or "6")
 local PAUSE_AFTER_S = tonumber(os.getenv("UTOPIA_BRIDGE_PAUSE_AFTER") or "0.1")
 
 -- Guard against a dead peer wedging MAME. Generous, because an LLM strategist can
--- legitimately take tens of seconds in lockstep.
-local WAIT_TIMEOUT_S = tonumber(os.getenv("UTOPIA_BRIDGE_WAIT_TIMEOUT") or "300")
+-- legitimately take tens of seconds in lockstep. Lockstep gets 30 minutes: in a
+-- 30-round game the planner's two-level plans (twice over, with a Haiku seat) on a
+-- loaded machine passed 300 s, and so did one slow API call, ending two games.
+local WAIT_TIMEOUT_S = tonumber(os.getenv("UTOPIA_BRIDGE_WAIT_TIMEOUT")
+                                or (MECHANISM == "realtime" and "300" or "1800"))
 
 -- ---------------------------------------------------------------------------
 -- Minimal JSON (same subset and reasons as agentic-pac-man)

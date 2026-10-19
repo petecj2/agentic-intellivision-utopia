@@ -40,9 +40,16 @@ from .mame.launcher import (
 
 
 def new_run_dir(tag: str) -> Path:
-    path = RUNS_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    """A fresh folder. Two runs started in the same second (two series launched together)
+    used to share one, and wrote their games into each other's folders."""
+    stamp, n = time.strftime('%Y%m%d-%H%M%S'), 1
+    while True:
+        path = RUNS_DIR / f"{stamp}-{tag}{'' if n == 1 else f'-{n}'}"
+        try:
+            path.mkdir(parents=True)
+            return path
+        except FileExistsError:
+            n += 1
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -409,6 +416,10 @@ def cmd_series(args: argparse.Namespace) -> int:
     # Adjacent title frames sometimes give the same game (402 = 403, 407 = 408 in step 7),
     # so seeds are spaced 5 frames apart and never adjacent.
     seeds = [args.first_seed + SEED_SPACING * i for i in range(args.seeds)]
+    if args.parallel > 1 and any(x.startswith("haiku-memory") for x in (args.a, args.b)):
+        print("memory agents share files across games, so their games must run in order: drop --parallel",
+              file=sys.stderr)
+        return 2
     series_dir = new_run_dir(f"series-{_label(args.a)}-vs-{_label(args.b)}")
     print(f"series dir   {series_dir}")
     print(f"series       {args.a} vs {args.b}: seeds {seeds[0]}..{seeds[-1]}, both seats, "
@@ -420,7 +431,8 @@ def cmd_series(args: argparse.Namespace) -> int:
 
     try:
         report = run_series(args.a, args.b, seeds, rounds=args.rounds, seconds=args.seconds,
-                            realtime=args.realtime, series_dir=series_dir, on_game=show, view=args.view)
+                            realtime=args.realtime, series_dir=series_dir, on_game=show, view=args.view,
+                            workers=args.parallel)
     except (MameNotFound, RomNotFound, SessionError) as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -510,6 +522,8 @@ def build_parser() -> argparse.ArgumentParser:
     se.add_argument("--seconds", type=int, default=30)
     se.add_argument("--realtime", action="store_true", help="play at 1x in realtime (default: lockstep)")
     se.add_argument("--view", default="player", choices=["player", "full"], help="what agents see")
+    se.add_argument("--parallel", type=int, default=1, metavar="N",
+                    help="play up to N games at once (agents without memory between games only)")
     se.set_defaults(func=cmd_series)
 
     bo = sub.add_parser("bestof", help="a best-of-N series: islands alternate, first to a majority wins")

@@ -1,0 +1,58 @@
+{
+ "record.overall": {
+  "value": "won 4, lost 6; mean margin -115.7",
+  "evidence": "10 games"
+ },
+ "record.left_seat": {
+  "value": "won 2 of 5; mean margin -76.4",
+  "evidence": "5 games"
+ },
+ "record.right_seat": {
+  "value": "won 2 of 5; mean margin -155.0",
+  "evidence": "5 games"
+ },
+ "fishing.per_round": {
+  "value": "10.5 gold a round fished (range 0 to 30); worth about 8.8 GDP points at census 1,000",
+  "evidence": "205 rounds"
+ },
+ "fishing.round_1": {
+  "value": "5.6 gold in round 1 vs 10.8 in later rounds",
+  "evidence": "10 + 195 rounds"
+ },
+ "fishing.per_10_seconds": {
+  "value": "2.2 gold per 10 seconds out",
+  "evidence": "205 rounds"
+ },
+ "fishing.boats_lost": {
+  "value": "a boat lost in 9 of 10 games (23 boats)",
+  "evidence": "10 games"
+ },
+ "crops.deaths_per_round": {
+  "value": "0.8 crops die per round (of 2.0 held)",
+  "evidence": "265 rounds"
+ },
+ "housing.second_house_by_round_6": {
+  "value": "second house bought by round 6: won 0 of 0 (mean +0.0); later or never: won 4 of 10 (mean -115.7)",
+  "evidence": "10 games"
+ },
+ "saving.round_margin": {
+  "value": "rounds saving (nothing bought, 25+ gold): mean round margin vs opponent -7.5; rounds buying: -3.5",
+  "evidence": "25 + 271 rounds"
+ },
+ "saving.next_round": {
+  "value": "after a saving round, your next round scored +6.8 more",
+  "evidence": "25 rounds"
+ },
+ "planner.departures": {
+  "value": "games departing from the planner in under 18 rounds: mean margin -161.2; 18 or more: -70.2",
+  "evidence": "5 + 5 games"
+ },
+ "rebels.sent": {
+  "value": "rebels sent in 7 of 10 games (mean margin +73.0)",
+  "evidence": "10 games"
+ },
+ "endgame.final_round": {
+  "value": "mean final-round margin vs opponent -5.4",
+  "evidence": "10 games"
+ }
+}

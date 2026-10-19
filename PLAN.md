@@ -5,7 +5,9 @@ time, in an emulator. Any match can be watched live or rendered to MP4 on reques
 
 This is the sibling of [`../agentic-pac-man`](../agentic-pac-man), and deliberately
 reuses its architecture and its hard-won lessons. **Steps 0–7 and 8a are done and
-passed** (§7.1–7.9); everything after them is still plan.
+passed** (§7.1–7.9), and 8b is mostly done: Claude Haiku 5.5 strategists with and
+without memory (§7.11–7.12). Since 2026-10-19 this is the main project (Pac-Man is
+paused). **What comes next, and the research question behind it, is §11.**
 
 > **Status of the facts below.** Each fact is tagged with where it came from:
 > **[verified]** observed in MAME during step 0 (§7.1), **[manual]** the published
@@ -392,7 +394,8 @@ Each step has a concrete definition of done, as in the Pac-Man project.
      first; it is the control.** Plus out-of-process agents (folded in).
      **Done; passed.** Results in §7.9.
    - **8b.** Then LLM strategists over the same tactics and motor layers: Claude models, Jev,
-     local Ollama models.
+     local Ollama models. **Haiku and its memory variants done** (§7.11); the 30-round
+     results and the fishing control are §7.12. Other models: §11.
 9. **Tournament:** round-robin, Elo, confidence intervals, sample sizes from the
    measured variance.
 
@@ -811,6 +814,155 @@ a frame. Those belong to the motor layer, not to strategy.
 `series`, `bestof`); `--view full` remains for experiments. LLM strategists (step 8b)
 get the player's-eye view.
 
+### 7.11 Step 8b: fishing fix, memory, and the Haiku series (2026-10-14)
+
+**The right seat couldn't fish.** Gold accounting on the first memory experiment
+showed boats out for whole rounds earning 0. A probe fishing every round showed why:
+the right harbour (row 4, col 18) opens only upwards and along the screen edge, and
+`ChaseFish` steered straight at the fish, so a boat aimed at fish to its lower left
+pushed into the coast and never left (seed 400: 0 gold in 6 rounds). The left harbour
+happens to open towards open water. **Fix:** `motor/water.py` routes boats over water
+cells (straight if the line is clear of land, else the shortest cell path, taking the
+farthest point in clear sight), picks the school nearest by water, flees pirates
+never into land, and aims within the reachable sea. After: 54 gold in the same 6
+rounds. Over 16 ten-round probes (4 seeds × both seats) a boat out all round averages
+**4.5 gold a 30-second round** (0–11), not the 11 the prompt claimed; the prompt now
+says 4–5. Ignoring schools beyond the edges made no measurable difference (4.6 vs 4.5).
+
+**haiku-memory** (`agents/haiku_memory.py`; AGENTS.md): one conversation per game,
+and a playbook rewritten after each game. The first experiment (seeds 400–420) went
+5–5, and its playbook flip-flopped on single games. Now the code keeps a ledger of
+every game (`games.jsonl`) and the reflection must weigh it, not reverse recent
+changes without stronger evidence, and tag each lesson with its evidence. The first
+playbook is archived (`agent_memory/archive/`): it learned "fishing is unproven"
+from the bug.
+
+**Series after the fix** (vs code-planner, seeds 500–545 × both seats, 10 × 30 s, lockstep):
+
+| Agent | Record | Margin | 95% interval | Fishing gold a game | Cost |
+|---|---|---|---|---|---|
+| haiku | 14–6 | +19.1 | +5.3 to +33.0 | 45 | $0.08 |
+| haiku-memory | 14–6 | +11.1 | −6.3 to +28.4 | 38 | $0.11 |
+
+Haiku now beats the code-planner reliably, by fishing. Memory gave a steady, evidence-
+tagged playbook (20 versions, nothing reversed; it does misquote some ledger numbers,
+e.g. seat counts adding to 21 games) but no extra score.
+
+**haiku-memory-2** (`agents/haiku_memory2.py`): memory split by kind after MongoDB
+Agent Engine's memory types: facts computed by code (`facts.json`, semantic), Haiku's
+rules citing them by label (`rules.md`, procedural), and every round recorded
+(`rounds.jsonl`, episodic), with the 3 most similar past rounds added to each
+decision. Same seeds: **17–3, +31.8 a game (+15.2 to +48.3)**, $0.10; +21.2 over its
+first 10 games and +42.3 over the last 10. Paired against plain haiku: ahead in 14 of
+20, +12.6 a game, interval −8.2 to +33.4, so better is likely but not yet shown.
+
+**haiku-memory-3** (`agents/haiku_memory3.py`, `agentengine-memory/`): haiku-memory-2
+on MongoDB Atlas Agent Engine's memory SDK, local mode. Same seeds: **13–7, +7.3
+(−7.7 to +22.3)**; against haiku-memory-2 game by game −24.4 (−44.6 to −4.3); +14.0
+over its first 10 games, +0.6 over the last 10. Retrieval (`build_context`, Voyage
+vector search) returned rounds that read alike more than situations that were alike
+(same round number 57%, 23 gold apart on average) and mostly facts (12 of 14
+memories a round). Extraction added only episodic summaries. Preview workarounds in
+AGENTS.md. Agent calls $0.15; extraction on the same Anthropic key.
+
+**haiku-memory-3a** (Agent Engine left to link decisions to consequences): each game ends
+with a result turn (final score and every round's result) answered by Haiku's
+reflection. Getting Agent Engine's extraction to run on full games took four fixes,
+found one at a time: session IDs must be unique across scopes (the server keys each
+session's turn counter by org and session ID only; reused IDs stopped all snapshots);
+a snapshot takes only whole user/assistant exchanges; per-type extraction prompts are
+silently ignored by the local server; and claude-haiku-5-5 as the extraction model
+ran out of output budget on full games (it thinks by default), so extraction runs on
+claude-sonnet-5. With Sonnet it extracts one accurate episode per round, outcomes one
+round ahead, and in a 30-round game also facts that link decisions to results, but
+large snapshots still fail and retry. **Cost: about $1.05 of extraction per 30 x 60
+game** (credits $23.04 to $21.98), against about $0.015 for the agent.
+
+**The 30-round timeout bug (all Haiku agents):** the 25 s decision limit covered the
+code-planner's suggestion as well as the Haiku call; in the last 12 rounds of a
+30-round game the planner alone took longer, and the fallback was an empty plan, so
+rounds 19-27 bought nothing (lost 2,065-2,269). Fixed: the suggestion is kept, the
+limit counts only the Haiku call, and lockstep has no limit. Check game, plain haiku
+vs code-planner, 30 x 60, seed 500: **won 2,312-2,301**, 0 fallbacks, 6.4 minutes,
+$0.015, fishing 230 gold over 17 rounds.
+
+### 7.12 Long games, and the planner that fishes (2026-10-19)
+
+**30 × 60 s against code-planner** (5 seeds × both seats, seeds 500–520, lockstep,
+2026-10-15; one haiku game re-run, below):
+
+| Agent | Record | Margin | 95% interval | Median | Rounds 1–10 | 11–20 | 21–30 |
+|---|---|---|---|---|---|---|---|
+| haiku | 3–7 | −36.1 | −126 to +54 | −38 | +30 | −47 | +1 |
+| haiku-memory-2 | 4–6 | −115.7 | −347 to +115 | −31 | +44 | −80 | −79 |
+| code-planner-fish | **8–2** | **+51.8** | −100 to +203 | **+126** | | | |
+
+(The rounds columns are the mean score gap over those rounds.) The Haiku edge from
+10-round games is gone in 30-round ones. **Both LLMs win the first ten rounds and
+lose the next ten**, before the code-planner turns to two-level plans (round 19 on),
+so it isn't the planner's deeper search.
+
+**Why: schools, and so population.** Across the 19 completed games, the LLM's school
+count minus the planner's at round 20 correlates **+0.83** with the final margin, and
+its census lead −0.61. haiku-memory-2's three blowouts (−635, −764, −269) ended at
+census 2,300–2,700 against about 1,400, with 2–9 schools against 10–11. Its reasons
+show the mistake: "a house is worth about 11 housing points every round … which beats
+a factory or school", one round's arithmetic that ignores that a school slows
+births (−0.3% each) and the planner's compounding. Its rules nudged it there: "buy
+the third house before factories or schools", tagged `[untested]`, and "rebuy a lost
+boat as soon as gold allows, ahead of factories and schools". In 60-second rounds
+pirates sink far more boats (23 in 10 games, against 8 in 20 short games), and the
+game that lost 6 spent 125 gold rebuying them in rounds 5–12. code-planner-fish's
+one loss (−578) is the same story with no LLM: 8 boats bought, 3 schools by round 20,
+census 2,026.
+
+**The crashed game.** Both the original (round 26) and the first re-run (round 19)
+ended with `BridgeClosed: Broken pipe`: the bridge's 300 s guard against a dead peer
+fired. The first time one Haiku API call took **610 s**; the second, round 19's
+two-level plans were computed twice in one process (the code-planner's and the
+planner advice of the Haiku seat) on a machine with load 45. **Fixed:** lockstep now
+waits up to 30 minutes (realtime keeps 300 s), and each API attempt times out after
+120 s, so a hung call falls back to the planner. The clean re-run: code-planner
+2,257, haiku 2,034, no fallbacks, $0.016. (The original had haiku ahead after round
+25, but Haiku's answers vary run to run, so the re-run is a different game.)
+
+**code-planner-fish** (`agents/planner.py`, AGENTS.md): the code-planner with the
+fishing gold it expects in its simulator (0.21 gold a second for the round less 8 s:
+4.6 a 30 s round, 10.9 a 60 s round, from haiku-memory-2's measured facts), fishing
+after every round's purchases as the Haiku strategists do. With no fishing gold the
+simulator is unchanged: code-planner against greedy, seed 400, replayed every RAM
+checkpoint and all 156 inputs of the step 7.10 game.
+
+**10 × 30 s, against code-planner** (seeds 500–545 × both seats, run twice with
+identical results): **14–6, +24.4 a game (+8.1 to +40.7)**, mean score 548 to 524.
+Paired game by game with the Haiku series on the same seeds and seats:
+
+| Agent | Its margin | vs code-planner-fish, game by game | Ahead in |
+|---|---|---|---|
+| haiku | +19.1 | −5.2 (−21.4 to +10.9) | 10 of 20 |
+| haiku-memory | +11.1 | −13.3 (−34.2 to +7.5) | 9 |
+| **haiku-memory-2** | **+31.8** | **+7.3** (−13.7 to +28.4) | **13** |
+| haiku-memory-3 | +7.3 | −17.1 (−39.2 to +5.0) | 6 |
+| haiku-memory-3a | +15.9 | −8.4 (−32.6 to +15.7) | 10 |
+
+At 30 × 60: haiku −87.9 against code-planner-fish (ahead in 3 of 10), haiku-memory-2
+−167.5 (ahead in 2).
+
+**What this shows.** Plain haiku's whole lead over the code-planner is fishing: a
+code agent that fishes does as well (+24.4 against +19.1). Only haiku-memory-2, the
+LLM *with memory*, is ahead of the fishing planner, and not yet clearly. In long games
+neither LLM is ahead of anything. So the memory question in §11 is now sharper:
+code-planner-fish is the control to beat, and the gain to prove is the one
+haiku-memory-2 shows over plain haiku.
+
+**Pirates are the fishing planner's weakness too.** In the 7 short games where its
+first boat survived it won by +62 a game; in the 13 where it rebought, +4.
+
+**Harness fixes:** `series --parallel N` plays N games at once (refused for memory
+agents, which share a folder); and two runs started in the same second no longer
+share a run folder (the first 30 × 60 attempt wrote into the 10 × 30 series' folders
+and was thrown away; its scores were unaffected and were re-run anyway).
+
 ---
 
 ## 8. Concerns and risks
@@ -906,74 +1058,47 @@ get the player's-eye view.
 **Sibling project**
 - [`../agentic-pac-man`](../agentic-pac-man): `ARCHITECTURE.md`, `AGENT-LADDER.md` and `DESIGN.md`
 
-### 7.11 Step 8b: fishing fix, memory, and the Haiku series (2026-10-14)
+---
 
-**The right seat couldn't fish.** Gold accounting on the first memory experiment
-showed boats out for whole rounds earning 0. A probe fishing every round showed why:
-the right harbour (row 4, col 18) opens only upwards and along the screen edge, and
-`ChaseFish` steered straight at the fish, so a boat aimed at fish to its lower left
-pushed into the coast and never left (seed 400: 0 gold in 6 rounds). The left harbour
-happens to open towards open water. **Fix:** `motor/water.py` routes boats over water
-cells (straight if the line is clear of land, else the shortest cell path, taking the
-farthest point in clear sight), picks the school nearest by water, flees pirates
-never into land, and aims within the reachable sea. After: 54 gold in the same 6
-rounds. Over 16 ten-round probes (4 seeds × both seats) a boat out all round averages
-**4.5 gold a 30-second round** (0–11), not the 11 the prompt claimed; the prompt now
-says 4–5. Ignoring schools beyond the edges made no measurable difference (4.6 vs 4.5).
+## 11. Next steps (agreed 2026-10-19)
 
-**haiku-memory** (`agents/haiku_memory.py`; AGENTS.md): one conversation per game,
-and a playbook rewritten after each game. The first experiment (seeds 400–420) went
-5–5, and its playbook flip-flopped on single games. Now the code keeps a ledger of
-every game (`games.jsonl`) and the reflection must weigh it, not reverse recent
-changes without stronger evidence, and tag each lesson with its evidence. The first
-playbook is archived (`agent_memory/archive/`): it learned "fishing is unproven"
-from the bug.
+**The research question.** Does some form of agentic memory make an agent play
+better, **whatever the model underneath**? So far: haiku-memory-2 (facts measured by
+code, rules that cite them, similar past rounds) beat plain haiku in 14 of 20 short
+games, +12.6 a game, but the interval (−8.2 to +33.4) includes zero; at 30 × 60 it did
+worse than plain haiku (§7.12). Memory on Agent Engine did worse than the files. So
+the claim is plausible and unproven. Proving it needs memory vs no memory on the
+**same model, seeds and seats**, for **more than one model**, with enough games for an
+interval clear of zero.
 
-**Series after the fix** (vs code-planner, seeds 500–545 × both seats, 10 × 30 s, lockstep):
+| # | Step | API cost | Status |
+|---|---|---|---|
+| 1 | Write up the 30 × 60 results; explain the blowouts, the 6 lost boats and the crashed game; tidy this file | none (one $0.02 rerun) | **done**, §7.12 |
+| 2 | **code-planner-fish**: the code-planner plus fishing, to show whether the LLM adds anything beyond fishing | none | **done**, §7.12 |
+| 3 | Why long games flip: the LLMs lead rounds 1–10 and lose 11–20 | none (analysis) | started in §7.12: too few schools, so population runs away; pirates in 60 s rounds |
+| 4 | The adversarial side: PT boats, harbour blocking, smarter rebels | some | open |
+| 5 | haiku-memory-3 retrieval: vector search plus filters on the numbers (round share, houses, gold, score gap), so it finds situations, not wording | small | open |
+| 6 | More models as strategists: Sonnet, Opus, Jev, local Ollama models | per model | open |
+| 7 | Step 9 tournament: round-robin, Elo, intervals, sample sizes from the measured variance | depends on the field | open |
 
-| Agent | Record | Margin | 95% interval | Fishing gold a game | Cost |
-|---|---|---|---|---|---|
-| haiku | 14–6 | +19.1 | +5.3 to +33.0 | 45 | $0.08 |
-| haiku-memory | 14–6 | +11.1 | −6.3 to +28.4 | 38 | $0.11 |
+**How the memory question gets tested** (a sketch, to settle before spending):
 
-Haiku now beats the code-planner reliably, by fishing. Memory gave a steady, evidence-
-tagged playbook (20 versions, nothing reversed; it does misquote some ledger numbers,
-e.g. seat counts adding to 21 games) but no extra score.
+- **Pairs, not ladders.** For each model M: M alone against M with memory, both
+  against the same fixed opponent (code-planner-fish, now the stronger control: §7.12) on
+  the same seeds and seats, compared game by game.
+- **More than one model.** Haiku 5.5 first (cheap, done once already), then at least
+  one model that is stronger (Sonnet) and one that is weaker or local (an Ollama
+  model). "Independent of model" means the paired gain holds for all of them.
+- **A code agent with memory too.** code-planner-fish with the same measured facts
+  fed back into its simulator (fishing gold a round, crop deaths, boats lost) asks the
+  same question with no model at all.
+- **The memory that won so far.** haiku-memory-2's split (code-measured facts, cited
+  rules, nearest rounds by the numbers) is the design to carry across models. Rules
+  tagged `[untested]` caused the 30-round blowouts (§7.12), so a rule should not steer
+  play until a fact supports it.
+- **Both game lengths.** 10 × 30 s for numbers of games, 30 × 60 s because that is
+  where the plain LLM loses its edge.
+- **Sample size.** At 10 × 30 the paired margin's sd was about 47 a game, so ~60 games
+  per pair resolve a 12-point gain. Memory agents can't run in parallel (they share a
+  folder), so a pair costs hours, and API cost per model needs approval first.
 
-**haiku-memory-2** (`agents/haiku_memory2.py`): memory split by kind after MongoDB
-Agent Engine's memory types: facts computed by code (`facts.json`, semantic), Haiku's
-rules citing them by label (`rules.md`, procedural), and every round recorded
-(`rounds.jsonl`, episodic), with the 3 most similar past rounds added to each
-decision. Same seeds: **17–3, +31.8 a game (+15.2 to +48.3)**, $0.10; +21.2 over its
-first 10 games and +42.3 over the last 10. Paired against plain haiku: ahead in 14 of
-20, +12.6 a game, interval −8.2 to +33.4, so better is likely but not yet shown.
-
-**haiku-memory-3** (`agents/haiku_memory3.py`, `agentengine-memory/`): haiku-memory-2
-on MongoDB Atlas Agent Engine's memory SDK, local mode. Same seeds: **13–7, +7.3
-(−7.7 to +22.3)**; against haiku-memory-2 game by game −24.4 (−44.6 to −4.3); +14.0
-over its first 10 games, +0.6 over the last 10. Retrieval (`build_context`, Voyage
-vector search) returned rounds that read alike more than situations that were alike
-(same round number 57%, 23 gold apart on average) and mostly facts (12 of 14
-memories a round). Extraction added only episodic summaries. Preview workarounds in
-AGENTS.md. Agent calls $0.15; extraction on the same Anthropic key.
-
-**haiku-memory-3a** (Agent Engine left to link decisions to consequences): each game ends
-with a result turn (final score and every round's result) answered by Haiku's
-reflection. Getting Agent Engine's extraction to run on full games took four fixes,
-found one at a time: session IDs must be unique across scopes (the server keys each
-session's turn counter by org and session ID only; reused IDs stopped all snapshots);
-a snapshot takes only whole user/assistant exchanges; per-type extraction prompts are
-silently ignored by the local server; and claude-haiku-5-5 as the extraction model
-ran out of output budget on full games (it thinks by default), so extraction runs on
-claude-sonnet-5. With Sonnet it extracts one accurate episode per round, outcomes one
-round ahead, and in a 30-round game also facts that link decisions to results, but
-large snapshots still fail and retry. **Cost: about $1.05 of extraction per 30 x 60
-game** (credits $23.04 to $21.98), against about $0.015 for the agent.
-
-**The 30-round timeout bug (all Haiku agents):** the 25 s decision limit covered the
-code-planner's suggestion as well as the Haiku call; in the last 12 rounds of a
-30-round game the planner alone took longer, and the fallback was an empty plan, so
-rounds 19-27 bought nothing (lost 2,065-2,269). Fixed: the suggestion is kept, the
-limit counts only the Haiku call, and lockstep has no limit. Check game, plain haiku
-vs code-planner, 30 x 60, seed 500: **won 2,312-2,301**, 0 fallbacks, 6.4 minutes,
-$0.015, fishing 230 gold over 17 rounds.

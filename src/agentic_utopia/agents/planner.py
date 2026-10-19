@@ -25,6 +25,7 @@ The simulator:
 - A predicted rebellion adds a rebel on a free square, or destroys a crop if none.
 - One fishing boat at most (the harbour holds one, and the planner doesn't fish).
 - Gold earned during rounds (rain, fishing) is ignored: it was 0 in 229/240 rounds.
+  The fishing planner (code-planner-fish, below) adds the fishing gold it expects.
 
 It re-plans every round from the real state, so the simulator's errors don't pile up.
 """
@@ -37,6 +38,7 @@ from dataclasses import dataclass, replace
 
 from ..game.economy import FLAT_INCOME, MAX_POPULATION
 from ..game.rules import COSTS
+from ..motor.commands import Anchor, ChaseFish, TakeBoat
 from .base import Agent, Observation
 from .baselines import LATE, harbour_free, purchase
 
@@ -65,6 +67,7 @@ class Sim:
     gold: int = 100
     pop: float = 1000
     prev_score: int = 0
+    fish_gold: float = 0  # gold a round from fishing while it owns a boat (code-planner-fish only)
 
     @property
     def crop_count(self) -> float:
@@ -83,7 +86,7 @@ def _round_half_up(x: float) -> int:
 def score_and_next(s: Sim) -> tuple[int, Sim]:
     """Score the round that ends with holdings ``s``, and the state the next round starts in."""
     prod = min(30, (s.schools + s.hospitals) * s.factories + s.hospitals)
-    gdp_gold = 4 * s.factories + s.fishing_boats + prod
+    gdp_gold = 4 * s.factories + s.fishing_boats + prod + (s.fish_gold if s.fishing_boats else 0)
     crops = s.crop_count
     fert = 50 + 3 * crops + 3 * s.hospitals + s.housing - 3 * s.schools
     mort = min(40, max(2, 21 - 3 * s.hospitals) + s.factories)
@@ -244,3 +247,74 @@ class Planner(Agent):
             if cmd is not None:
                 return cmd
         return None
+
+
+#: Fishing gold a round, measured by haiku-memory-2 (agent_memory/*/facts.json): about
+#: 2.1-2.2 gold per 10 seconds out, 4.9 a round fished in 30 s rounds and 10.5 in 60 s
+#: rounds, so roughly 8 seconds of each round go on buying and sailing out.
+FISH_GOLD_PER_SECOND = 0.21
+FISH_DEAD_SECONDS = 8
+
+
+class FishingPlanner(Planner):
+    """The code-planner, plus fishing: the control for the LLM strategists' one edge.
+
+    Its simulator counts the fishing gold it expects in every round it owns a boat
+    (as income and as GDP, as the game does), so it values a boat at what fishing
+    earns; and after each round's purchases it takes the boat out and chases fish for
+    the rest of the round, as the Haiku strategists do when they fish. Like them it
+    rebuys a boat a pirate sinks, when the plan says so. No rebels.
+    """
+
+    name = "code-planner-fish"
+
+    def reset(self, side, rounds, seconds, seed=0):
+        super().reset(side, rounds, seconds, seed)
+        self.fish_gold = FISH_GOLD_PER_SECOND * max(0, seconds - FISH_DEAD_SECONDS)
+        self.fishing_round = None
+
+    def act(self, obs: Observation):
+        cur = obs.state.cursors.get(obs.side)
+        steering = cur is not None and cur.kind == "fishing_boat"
+        if self.planned_round != obs.round:
+            if steering:
+                return Anchor(obs.side)  # last round's boat: bring the cursor back before planning
+            if obs.timer <= LATE:
+                return None
+            self.planned_round = obs.round
+            rounds_left = obs.rounds_total - obs.round + 1
+            depth = self.DEPTH if rounds_left <= self.DEEP_WITHIN else 1
+            sim = replace(sim_from(obs), fish_gold=self.fish_gold)
+            items, total = plan_round(sim, rounds_left, depth=depth)
+            self.queue = sorted(items, key=lambda i: -COSTS[i])
+            self.last_plan = {"round": obs.round, "buy": list(items), "predicted_total": total, "depth": depth,
+                              "forecast_final": obs.me.total_score + total}
+            self.notes.append(self.last_plan)
+        if obs.timer <= LATE or steering and self.fishing_round == obs.round:
+            return None
+        while self.queue:
+            item = self.queue.pop(0)
+            if item == "fishing_boat" and not harbour_free(obs):
+                continue
+            cmd = purchase(obs, item)
+            if cmd is not None:
+                return cmd
+        if self.fishing_round == obs.round:
+            return None
+        if steering:
+            self.fishing_round = obs.round
+            budget = max(0, (obs.timer - 4) * 60)
+            seen = [0]
+
+            def stop(_state, budget=budget, seen=seen):
+                seen[0] += 1
+                return seen[0] >= budget
+
+            return ChaseFish(obs.side, stop=stop)
+        if any(b.owner == obs.side and b.kind == "fishing_boat" for b in obs.state.boats):
+            return TakeBoat(obs.side)
+        return None
+
+    def on_result(self, command):
+        if isinstance(command, TakeBoat) and command.status == "failed":
+            self.fishing_round = self.planned_round  # don't retry it all round
