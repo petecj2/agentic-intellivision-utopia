@@ -49,7 +49,6 @@ from .base import Observation
 from .haiku import call_cost
 from .haiku_memory import PLAYBOOK_WORDS, REFLECTION_SCHEMA, ledger_table
 from .haiku_memory2 import NO_RULES, REFLECTION_PROMPT, HaikuMemory2, compute_facts, describe_round, facts_table
-from .haiku_prompt import SYSTEM_PROMPT
 
 BASE_URL = os.environ.get("AGENTIC_MEMORY_BASE_URL", "http://localhost:55002")
 #: The memory scope (Agent Engine user_id); UTOPIA_AE_USER overrides each agent's default.
@@ -122,7 +121,7 @@ class HaikuMemory3(HaikuMemory2):
         return NO_RULES
 
     def _system(self) -> list[dict]:
-        return [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+        return [{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
                 {"type": "text", "text": f"# Your rules (from your memory, written by you after earlier games)\n\n{self.playbook}",
                  "cache_control": {"type": "ephemeral"}}]
 
@@ -193,7 +192,7 @@ class HaikuMemory3(HaikuMemory2):
         try:
             response = self.client.messages.create(
                 model=self.MODEL, max_tokens=self.MAX_TOKENS,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+                system=[{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
                         {"type": "text", "text": REFLECTION_PROMPT}],
                 messages=[{"role": "user", "content":
                            f"# Facts measured from all your games (exact)\n\n{facts_table(self.facts)}\n\n"

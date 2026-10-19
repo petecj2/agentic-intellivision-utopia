@@ -142,3 +142,16 @@ PLAN_SCHEMA = {
     "required": ["buy", "rebels", "fish", "reason"],
     "additionalProperties": False,
 }
+
+
+#: The rules prompt for strategists advised by code-planner-fish (PLAN.md section 11):
+#: the advisor fishes, so fishing is no longer something it can't see.
+SYSTEM_PROMPT_FISH_ADVISOR = (SYSTEM_PROMPT
+    .replace("It ignores rebels, fishing and your opponent entirely. Following it is a sound default; depart from it when "
+             "you have a reason it cannot see, such as fishing time, the threat of rebels, or a chance to hurt your opponent.",
+             "It plans with the fishing gold a boat earns on average and assumes you send your boat out after its purchases "
+             "every round; it ignores pirates, rebels and your opponent. Following it is a sound default; depart from it when "
+             "you have a reason it cannot see, such as a lost boat, the threat of rebels, or a chance to hurt your opponent.")
+    .replace("**Fishing is your one edge over the code planner, which never fishes.**", "**Fishing pays.**"))
+assert SYSTEM_PROMPT_FISH_ADVISOR.count("It plans with the fishing gold") == 1
+assert "one edge over the code planner" not in SYSTEM_PROMPT_FISH_ADVISOR

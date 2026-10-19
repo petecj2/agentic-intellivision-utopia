@@ -416,7 +416,7 @@ def cmd_series(args: argparse.Namespace) -> int:
     # Adjacent title frames sometimes give the same game (402 = 403, 407 = 408 in step 7),
     # so seeds are spaced 5 frames apart and never adjacent.
     seeds = [args.first_seed + SEED_SPACING * i for i in range(args.seeds)]
-    if args.parallel > 1 and any(x.startswith("haiku-memory") for x in (args.a, args.b)):
+    if args.parallel > 1 and any("memory" in x for x in (args.a, args.b)):
         print("memory agents share files across games, so their games must run in order: drop --parallel",
               file=sys.stderr)
         return 2

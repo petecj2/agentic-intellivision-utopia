@@ -256,6 +256,11 @@ FISH_GOLD_PER_SECOND = 0.21
 FISH_DEAD_SECONDS = 8
 
 
+def fish_gold_for(seconds: int) -> float:
+    """Fishing gold a round fished, for rounds of ``seconds``."""
+    return FISH_GOLD_PER_SECOND * max(0, seconds - FISH_DEAD_SECONDS)
+
+
 class FishingPlanner(Planner):
     """The code-planner, plus fishing: the control for the LLM strategists' one edge.
 
@@ -270,7 +275,7 @@ class FishingPlanner(Planner):
 
     def reset(self, side, rounds, seconds, seed=0):
         super().reset(side, rounds, seconds, seed)
-        self.fish_gold = FISH_GOLD_PER_SECOND * max(0, seconds - FISH_DEAD_SECONDS)
+        self.fish_gold = fish_gold_for(seconds)
         self.fishing_round = None
 
     def act(self, obs: Observation):

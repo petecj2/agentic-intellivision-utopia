@@ -33,7 +33,6 @@ from ..config import PROJECT_ROOT
 from .base import Observation
 from .haiku import call_cost
 from .haiku_memory import PLAYBOOK_WORDS, REFLECTION_SCHEMA, HaikuMemory, ledger_table
-from .haiku_prompt import SYSTEM_PROMPT
 
 MEMORY_DIR = Path(os.environ.get("UTOPIA_HAIKU_MEMORY2_DIR", PROJECT_ROOT / "agent_memory" / "haiku-memory-2"))
 SIMILAR = 3
@@ -145,6 +144,26 @@ def compute_facts(games: list[dict], rounds: list[dict]) -> dict[str, dict]:
         if few and many:
             fact("planner.departures", f"games departing from the planner in under {cut} rounds: mean margin "
                  f"{_mean(few):+.1f}; {cut} or more: {_mean(many):+.1f}", f"{len(few)} + {len(many)} games")
+    # Population control (PLAN.md section 7.12: the 30-round blowouts had too few schools and a
+    # runaway census). Measured two-thirds of the way through each game, split at the median.
+    for label, key, what in (("schools.two_thirds", "schools", "schools"), ("census.two_thirds", "census", "census")):
+        at = {}
+        for gid, rs in by_game.items():
+            if gid not in margin:
+                continue
+            mark = max(1, round(rs[0]["rounds_total"] * 2 / 3))
+            r = min(rs, key=lambda r: abs(r["round"] - mark))
+            if r.get(key) is not None:
+                at[gid] = r[key]
+        if len(at) >= 4:
+            cut = sorted(at.values())[len(at) // 2]
+            low = [margin[g] for g, v in at.items() if v < cut]
+            high = [margin[g] for g, v in at.items() if v >= cut]
+            if low and high:
+                fact(label, f"{what} two-thirds of the way through a game: under {cut:,}: won "
+                     f"{_pct(sum(m > 0 for m in low), len(low))} (mean margin {_mean(low):+.1f}); {cut:,} or more: won "
+                     f"{_pct(sum(m > 0 for m in high), len(high))} (mean margin {_mean(high):+.1f})",
+                     f"{len(low) + len(high)} games")
     sent = [g["margin"] for g in games if g["rebels_sent"]]
     fact("rebels.sent", f"rebels sent in {_pct(len(sent), n)} games" +
          (f" (mean margin {_mean(sent):+.1f})" if sent else ""), f"{n} games")
@@ -234,7 +253,7 @@ class HaikuMemory2(HaikuMemory):
     def _system(self) -> list[dict]:
         memory = (f"# Facts measured from your earlier games (computed by code: exact)\n\n{facts_table(self.facts)}\n\n"
                   f"# Your rules (written by you after earlier games)\n\n{self.playbook}")
-        return [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+        return [{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
                 {"type": "text", "text": memory, "cache_control": {"type": "ephemeral"}}]
 
     # -- each round: record the situation, recall similar ones ----------------------------
@@ -248,6 +267,7 @@ class HaikuMemory2(HaikuMemory):
         boat = boat or (cur is not None and cur.kind == "fishing_boat")
         return {"rounds_total": obs.rounds_total, "houses": count(me, "housing"), "crops": count(me, "crops"),
                 "food": count(me, "crops") + int(boat), "factories": count(me, "factory"),
+                "schools": count(me, "school"),
                 "census": obs.me.census, "gap": obs.me.total_score - obs.opponent.total_score,
                 "opp_houses": count(other, "housing")}
 
@@ -272,7 +292,7 @@ class HaikuMemory2(HaikuMemory):
             died = (rec["crops"] + bought.count("crops") - nxt["crops"]) if nxt and "crops" in rec else None
             out.append({"game": game, "round": rec["round"], "rounds_total": rec.get("rounds_total", self.rounds),
                         "seat": "left" if self.side == "L" else "right",
-                        **{k: rec.get(k) for k in ("houses", "crops", "food", "factories", "census", "gap",
+                        **{k: rec.get(k) for k in ("houses", "crops", "food", "factories", "schools", "census", "gap",
                                                    "opp_houses", "gold_start", "score", "opponent_score",
                                                    "fishing_gold")},
                         "fished_frames": rec.get("fished_frames", 0),
@@ -302,7 +322,7 @@ class HaikuMemory2(HaikuMemory):
         try:
             response = self.client.messages.create(
                 model=self.MODEL, max_tokens=self.MAX_TOKENS,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+                system=[{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
                         {"type": "text", "text": REFLECTION_PROMPT}],
                 messages=[{"role": "user", "content":
                            f"# Facts measured from all your games (exact)\n\n{facts_table(self.facts)}\n\n"
@@ -329,3 +349,14 @@ class HaikuMemory2(HaikuMemory):
             note["error"] = f"{type(exc).__name__}: {exc}"
         self.spent += note.get("cost", 0.0)
         self.notes.append(note)
+
+
+class HaikuMemory2FishAdvisor(HaikuMemory2):
+    """haiku-memory-2 advised by code-planner-fish (PLAN.md section 11), with its own memory."""
+
+    name = "haiku-memory-2-fa"
+    FISH_ADVISOR = True
+
+    def __init__(self, client=None, memory_dir: Path | None = None) -> None:
+        super().__init__(client, memory_dir or Path(os.environ.get(
+            "UTOPIA_HAIKU_MEMORY2_FA_DIR", PROJECT_ROOT / "agent_memory" / "haiku-memory-2-fa")))

@@ -27,13 +27,14 @@ from __future__ import annotations
 import json
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import replace
 
 from ..game.rules import COSTS
 from ..motor.commands import Anchor, ChaseFish, TakeBoat
 from . import planner as P
 from .base import Agent, Observation
 from .baselines import LATE, harbour_free, purchase
-from .haiku_prompt import PLAN_SCHEMA, SYSTEM_PROMPT
+from .haiku_prompt import PLAN_SCHEMA, SYSTEM_PROMPT, SYSTEM_PROMPT_FISH_ADVISOR
 
 MODEL = "claude-haiku-5-5"
 #: Dollars per million tokens (Claude API, prompts under 100K tokens).
@@ -108,6 +109,13 @@ class HaikuStrategist(Agent):
     MAX_TOKENS = 6000           # adaptive thinking + a short JSON answer
     DECIDE_TIMEOUT = 25.0       # seconds of waiting for Haiku (realtime only); then the planner's plan
     API_TIMEOUT = 120.0         # seconds per API attempt (the SDK retries twice), in any mode
+    #: Advised by code-planner-fish (plans with fishing gold) instead of the code-planner.
+    #: The "-fa" agents set it (PLAN.md section 11); the originals stay as they were.
+    FISH_ADVISOR = False
+
+    @property
+    def system_prompt(self) -> str:
+        return SYSTEM_PROMPT_FISH_ADVISOR if self.FISH_ADVISOR else SYSTEM_PROMPT
 
     def __init__(self, client=None) -> None:
         self._client = client   # injected in tests; created lazily otherwise
@@ -144,6 +152,8 @@ class HaikuStrategist(Agent):
     def _plan_advice(self, obs: Observation) -> tuple[tuple[str, ...], int, int]:
         """The planner's suggestion for this round, kept in ``advice`` for any fallback."""
         sim = P.sim_from(obs)
+        if self.FISH_ADVISOR:
+            sim = replace(sim, fish_gold=P.fish_gold_for(obs.seconds_per_round))
         rounds_left = obs.rounds_total - obs.round + 1
         depth = P.Planner.DEPTH if rounds_left <= P.Planner.DEEP_WITHIN else 1
         suggestion, predicted = P.plan_round(sim, rounds_left, depth=depth)
@@ -166,7 +176,7 @@ class HaikuStrategist(Agent):
             response = self.client.messages.create(
                 model=self.MODEL,
                 max_tokens=self.MAX_TOKENS,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+                system=[{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": message}],
                 output_config={"effort": self.EFFORT, "format": {"type": "json_schema", "schema": PLAN_SCHEMA}},
             )
@@ -268,3 +278,10 @@ class HaikuStrategist(Agent):
                 self.notes[-1]["executed"].append(item if kind == "buy" else kind)
                 return cmd
         return None
+
+
+class HaikuFishAdvisor(HaikuStrategist):
+    """Plain haiku advised by code-planner-fish instead of the code-planner (PLAN.md section 11)."""
+
+    name = "haiku-fa"
+    FISH_ADVISOR = True

@@ -82,3 +82,16 @@ def test_facts_are_computed_not_written():
     assert f["record.right_seat"]["value"] == "won 0 of 1; mean margin -20.0"
     assert "won 1 of 1" in f["housing.second_house_by_round_6"]["value"]
     assert f["fishing.boats_lost"]["value"].startswith("a boat lost in 1 of 2 games")
+
+
+def test_population_control_facts_split_games_at_the_median():
+    from agentic_utopia.agents.haiku_memory2 import compute_facts
+
+    games, rounds = [], []
+    for g, (schools, census, margin) in enumerate([(2, 2400, -600), (3, 2300, -300), (10, 1400, 80), (11, 1300, 120)], 1):
+        games.append({"game": g, "seat": "left", "margin": margin, "rounds_departed": 0, "rebels_sent": 0, "boats_lost": 0})
+        rounds.append({"game": g, "round": 20, "rounds_total": 30, "schools": schools, "census": census})
+    facts = compute_facts(games, rounds)
+    assert "under 10: won 0 of 2" in facts["schools.two_thirds"]["value"]
+    assert "10 or more: won 2 of 2" in facts["schools.two_thirds"]["value"]
+    assert "2,400" not in facts["census.two_thirds"]["value"] and "won 2 of 2" in facts["census.two_thirds"]["value"]

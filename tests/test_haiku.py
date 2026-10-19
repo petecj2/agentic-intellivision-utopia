@@ -185,3 +185,25 @@ def test_realtime_timeout_falls_back_to_the_planners_plan_not_nothing():
     note = a.notes[-1]
     assert note["fallback"] == "timed out waiting for Haiku" and note["suggestion"]
     assert isinstance(cmd, (Build, Launch))
+
+
+def test_fish_advisor_agents_get_code_planner_fish_advice_and_their_own_prompt():
+    from agentic_utopia.agents.haiku import HaikuFishAdvisor
+    from agentic_utopia.agents.haiku_prompt import SYSTEM_PROMPT_FISH_ADVISOR
+
+    c = FakeClient(reply({"buy": [], "rebels": 0, "fish": False, "reason": "x"}))
+    plain, fa = agent(c), HaikuFishAdvisor(client=c)
+    fa.reset("L", 10, 30, 400)
+    fa.set_mechanism("block")
+    assert "fishing_boat" not in plain._plan_advice(obs(state()))[0]
+    assert "fishing_boat" in fa._plan_advice(obs(state()))[0]  # code-planner-fish opens with a boat
+    fa.act(obs(state()))
+    assert c.requests[-1]["system"][0]["text"] == SYSTEM_PROMPT_FISH_ADVISOR
+    assert "one edge over the code planner" not in SYSTEM_PROMPT_FISH_ADVISOR
+
+
+def test_memory_fish_advisor_keeps_its_own_memory_folder():
+    from agentic_utopia.agents.haiku_memory2 import MEMORY_DIR, HaikuMemory2FishAdvisor
+
+    a = HaikuMemory2FishAdvisor(client=FakeClient())
+    assert a.FISH_ADVISOR and a.memory_dir != MEMORY_DIR and a.memory_dir.name == "haiku-memory-2-fa"

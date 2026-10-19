@@ -35,7 +35,7 @@ from ..game import economy as eco
 from ..game.rules import COSTS
 from .base import Observation
 from .haiku import HaikuStrategist, call_cost, round_message
-from .haiku_prompt import PLAN_SCHEMA, SYSTEM_PROMPT
+from .haiku_prompt import PLAN_SCHEMA
 
 #: Recent playbook changes shown to the reflection, so it can see its own flip-flops.
 RECENT_CHANGES = 5
@@ -107,7 +107,7 @@ class HaikuMemory(HaikuStrategist):
 
     def _system(self) -> list[dict]:
         return [
-            {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
             {"type": "text", "text": f"# Your playbook (lessons from your earlier games)\n\n{self.playbook}",
              "cache_control": {"type": "ephemeral"}},
         ]
@@ -210,7 +210,7 @@ class HaikuMemory(HaikuStrategist):
         try:
             response = self.client.messages.create(
                 model=self.MODEL, max_tokens=self.MAX_TOKENS,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+                system=[{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
                         {"type": "text", "text": REFLECTION_PROMPT}],
                 messages=[{"role": "user", "content":
                            f"# Your current playbook\n\n{self.playbook}\n\n"

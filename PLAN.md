@@ -1102,3 +1102,33 @@ interval clear of zero.
   per pair resolve a 12-point gain. Memory agents can't run in parallel (they share a
   folder), so a pair costs hours, and API cost per model needs approval first.
 
+### 11.1 Phase A progress (2026-10-19)
+
+Done, with tests (173 pass), no API spend:
+
+- **Fishing advisor.** `haiku-fa` and `haiku-memory-2-fa` are plain haiku and
+  haiku-memory-2 advised by code-planner-fish, with a rules prompt that no longer
+  calls fishing their edge over the advisor. haiku-memory-2-fa keeps its own memory
+  (`agent_memory/haiku-memory-2-fa/`, or `UTOPIA_HAIKU_MEMORY2_FA_DIR`, which is also
+  how parallel copies of the memory arm get separate folders). The original agents are
+  unchanged, so earlier results stay reproducible.
+- **Population facts.** haiku-memory-2 now records schools each round and computes
+  `schools.two_thirds` and `census.two_thirds`: games split at the median count two
+  thirds of the way through. On the 30 × 60 games already played: census under
+  1,663 won 3 of 5 (+97.8 a game); 1,663 or more won 1 of 5 (−329.2). (Schools weren't
+  recorded then, so that fact starts with new games.)
+- **Model-free memory arm.** `code-planner-fish-memory` (`agents/planner_memory.py`)
+  measures its own fishing gold, seconds out and boat losses each game
+  (`agent_memory/code-planner-fish-memory/`), and plans the next game with them,
+  blended with the constants as a 5-round prior and less the expected cost of a sunk
+  boat. One check game, seed 500: 568–531 against code-planner, recording 0–9 gold a
+  round fished. `series --parallel` is refused for every agent with "memory" in its name.
+- **Local model timing** (`tools/local_model_latency.py`, one round-1 decision, three
+  tries): qwen3.6:35b-a3b **37–45 s** a decision, qwen3:4b **81–89 s** (it thinks
+  longer). In lockstep that is about 7 and 14 minutes for a 10 × 30 game: 60 games is
+  7–14 hours per model, so local runs are overnight runs. Both answered valid plans.
+
+Not done yet: **memory as a separate layer** that wraps any strategist (the Haiku
+memory agents still subclass the Haiku strategist), and a local-model strategist
+(Ollama adapter). Both are needed before Phase C1.
+

@@ -198,19 +198,23 @@ REGISTRY = {cls.name: cls for cls in (Idle, RandomBuyer, FixedBuildOrder, Fisher
 
 def _register_more() -> None:
     """Agents defined in other modules (imported late: they import this one)."""
-    from .haiku import HaikuStrategist
+    from .haiku import HaikuFishAdvisor, HaikuStrategist
     from .haiku_memory import HaikuMemory
-    from .haiku_memory2 import HaikuMemory2
+    from .haiku_memory2 import HaikuMemory2, HaikuMemory2FishAdvisor
     from .haiku_memory3 import HaikuMemory3, HaikuMemory3a
     from .planner import FishingPlanner, Planner
+    from .planner_memory import FishingPlannerMemory
 
     REGISTRY[Planner.name] = Planner
     REGISTRY[FishingPlanner.name] = FishingPlanner
+    REGISTRY[FishingPlannerMemory.name] = FishingPlannerMemory
     REGISTRY[HaikuStrategist.name] = HaikuStrategist
     REGISTRY[HaikuMemory.name] = HaikuMemory
     REGISTRY[HaikuMemory2.name] = HaikuMemory2
     REGISTRY[HaikuMemory3.name] = HaikuMemory3
     REGISTRY[HaikuMemory3a.name] = HaikuMemory3a
+    REGISTRY[HaikuFishAdvisor.name] = HaikuFishAdvisor
+    REGISTRY[HaikuMemory2FishAdvisor.name] = HaikuMemory2FishAdvisor
 
 
 _register_more()

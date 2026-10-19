@@ -353,6 +353,9 @@ flowchart TD
 - **Results** (PLAN.md §7.12): against the code-planner **14–6, +24.4 a game** at
   10 × 30 s (interval +8.1 to +40.7) and **8–2, +51.8** at 30 × 60 s (median +126,
   interval −100 to +203). That is plain haiku's margin or better, with no LLM.
+- **code-planner-fish-memory** is the same agent learning its fishing numbers (gold a
+  second, seconds out, boats lost) from its own past games, kept in
+  `agent_memory/code-planner-fish-memory/`: memory with no model (PLAN.md §11.1).
 - **Weakness:** it plans on an average catch, not the fish and pirates actually on
   the screen, and it doesn't count the boats pirates sink. Pirates decide its games:
   +62 a game when its first boat survived, +4 when it had to rebuy, and its one big
@@ -494,6 +497,11 @@ flowchart TD
   hand, not only general lessons.
 - **Citations are checked:** the notes count each reflection's citations and list
   any label that isn't a real fact.
+- **haiku-fa** and **haiku-memory-2-fa** are haiku and haiku-memory-2 advised by
+  code-planner-fish instead of the code-planner, for the memory experiment
+  (PLAN.md §11); haiku-memory-2-fa keeps its memory in `agent_memory/haiku-memory-2-fa/`.
+- Facts also cover population control: schools and census two-thirds of the way
+  through a game, against the result (PLAN.md §11.1).
 - Files in `agent_memory/haiku-memory-2/` (`UTOPIA_HAIKU_MEMORY2_DIR` to move them);
   games run one after another, like haiku-memory.
 
