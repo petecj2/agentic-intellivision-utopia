@@ -330,6 +330,10 @@ class TakeBoat(Command):
         self.detail = {"cell": list(cell), "kind": self._cursor(io[1]).kind}
 
 
+#: Where Anchor tries again when 0 won't let go: where it is, then up, up-left, up-right.
+ANCHOR_NUDGES = ((0, 0), (0, -8), (-8, -8), (8, -8))
+
+
 @dataclass
 class Anchor(Command):
     """Let go of the boat being steered (key 0); it anchors where it is."""
@@ -345,10 +349,27 @@ class Anchor(Command):
         if cur.y > LOWEST_ANCHOR_Y:  # off the bottom of the map: come back up first
             io = yield from self._steer(io, cur.x, LOWEST_ANCHOR_Y - 4)
             cur = self._cursor(io[1])
-        kind, cell = cur.kind, cur.cell
-        io = yield from self._press("0")
-        io = yield from self._until(io, lambda s: (c := self._cursor(s)) is not None and c.kind == "cursor", REACT,
-                                    f"pressing 0 did not let go of the boat at ({cur.x}, {cur.y}), cell {cur.cell}")
+        kind = cur.kind
+        # Some spots won't take an anchor (seen 2026-10-19: a boat at (98, 82) refused 8
+        # times, and the agent bought nothing that round). Then nudge it into open water
+        # and try again; a boat that anchors at once is unaffected.
+        for i, (dx, dy) in enumerate(ANCHOR_NUDGES):
+            if i:
+                try:
+                    io = yield from self._steer(io, cur.x + dx, cur.y + dy)
+                except CommandFailed:
+                    pass  # blocked that way: press 0 where it is, then try the next nudge
+            cur = self._cursor(io[1])
+            cell = cur.cell
+            io = yield from self._press("0")
+            try:
+                io = yield from self._until(io, lambda s: (c := self._cursor(s)) is not None and c.kind == "cursor",
+                                            REACT, f"pressing 0 did not let go of the boat at ({cur.x}, {cur.y}), "
+                                            f"cell {cur.cell}")
+                break
+            except CommandFailed:
+                if i == len(ANCHOR_NUDGES) - 1:
+                    raise
         boats = [b for b in io[1].boats if b.owner == self.side and b.kind == kind]
         self.detail = {"kind": kind, "steered_cell": list(cell),
                        "anchored_cells": [[b.row, b.col] for b in boats]}

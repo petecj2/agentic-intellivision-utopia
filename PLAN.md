@@ -1141,6 +1141,13 @@ Done, with tests (173 pass), no API spend:
   each, seeds 600–755, against code-planner-fish; control: code-planner-fish against
   itself on the same seeds and seats).
 
+- **Anchor fix.** In the first local-model check game (3 rounds, qwen3.6:35b-a3b
+  against code-planner-fish: 160–159, every plan valid, 80–200 s a decision with five
+  series running alongside), code-planner-fish's boat sat where 0 wouldn't let go, and
+  `Anchor` failed 8 times, so it bought nothing that round. `Anchor` now nudges the
+  boat up into open water and tries again (up to 3 more times); a boat that anchors
+  first time is unaffected. (The model-free runs above started before this fix.)
+
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
 
