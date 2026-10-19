@@ -1071,15 +1071,22 @@ the claim is plausible and unproven. Proving it needs memory vs no memory on the
 **same model, seeds and seats**, for **more than one model**, with enough games for an
 interval clear of zero.
 
-| # | Step | API cost | Status |
-|---|---|---|---|
-| 1 | Write up the 30 × 60 results; explain the blowouts, the 6 lost boats and the crashed game; tidy this file | none (one $0.02 rerun) | **done**, §7.12 |
-| 2 | **code-planner-fish**: the code-planner plus fishing, to show whether the LLM adds anything beyond fishing | none | **done**, §7.12 |
-| 3 | Why long games flip: the LLMs lead rounds 1–10 and lose 11–20 | none (analysis) | started in §7.12: too few schools, so population runs away; pirates in 60 s rounds |
-| 4 | The adversarial side: PT boats, harbour blocking, smarter rebels | some | open |
-| 5 | haiku-memory-3 retrieval: vector search plus filters on the numbers (round share, houses, gold, score gap), so it finds situations, not wording | small | open |
-| 6 | More models as strategists: Sonnet, Opus, Jev, local Ollama models | per model | open |
-| 7 | Step 9 tournament: round-robin, Elo, intervals, sample sizes from the measured variance | depends on the field | open |
+| # | Step | API cost | Time | Status |
+|---|---|---|---|---|
+| 1 | 30 × 60 write-up, crashed game, tidy this file | $0.02 | — | **done**, §7.12 |
+| 2 | code-planner-fish, the control to beat | none | — | **done**, §7.12 |
+| A | Fishing advisor (`-fa` agents), population facts, model-free memory arm, local models via Ollama, analysis tool, anchor fix | none | — | **done**, §11.1 |
+| A2 | **Model-free learning from not knowing:** code-planner-fish-memory starting with no fishing knowledge (expects 0 gold), 4 copies × 16 games against code-planner-fish. Memory should discover fishing; the control without memory never fishes | none | ~30 min | next |
+| B | **Haiku:** haiku-fa against haiku-memory-2-fa (4 copies × 16 games), both against code-planner-fish, 10 × 30, paired by seed and seat | ~$0.60 | ~1 h | needs approval |
+| C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | adapter done |
+| C2 | **Sonnet 5.5:** the same pair, ~40 games an arm (one game first to measure cost) | ~$8–12 | ~1.5 h | after B |
+| D | **Long games:** the winning pair at 30 × 60 on Haiku, 20 games an arm | ~$0.70 | ~1 h | after B |
+| 3 | Why long games flip | none | — | started, §7.12: schools, population, pirates |
+| 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
+| 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
+| 7 | Step 9 tournament: round-robin, Elo, intervals | depends | — | open |
+
+Budget: B + C2 + D is about $9–13 of the $20.16 in API credit; A2 and C1 cost nothing.
 
 **How the memory question gets tested** (a sketch, to settle before spending):
 
@@ -1147,6 +1154,17 @@ Done, with tests (173 pass), no API spend:
   `Anchor` failed 8 times, so it bought nothing that round. `Anchor` now nudges the
   boat up into open water and tries again (up to 3 more times); a boat that anchors
   first time is unaffected. (The model-free runs above started before this fix.)
+
+- **First model-free result: no gain, because there was nothing to learn.** 4 copies
+  × 16 games of code-planner-fish-memory against code-planner-fish (seeds 600–755,
+  10 × 30 s), each game paired with the no-memory control on the same seed and seat:
+  **−7.9 a game (−19.1 to +3.3), ahead in 30 of 64**; first halves −5.5, second halves
+  −10.3. What it learned is what code-planner-fish already assumes: 0.20–0.22 gold a
+  second out (constant 0.21), 22–23 seconds out a round (constant 22), boats lost in
+  2–5% of rounds fished. The constants came from haiku-memory-2's measured facts, so
+  the control already carries that memory; the only change is the expected cost of a
+  sunk boat, which makes fishing look slightly worse. The test of memory here has to
+  start from not knowing: §11, step A2.
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.

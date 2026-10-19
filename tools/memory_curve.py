@@ -17,12 +17,15 @@ import sys
 def margins(series_dir: str) -> tuple[str, list[tuple[tuple[int, str], int]]]:
     """(agent a, [((seed, seat), margin for a)]) in the order the games were played."""
     s = json.load(open(f"{series_dir}/series.json"))
-    a = s["summary"]["a"]
+    a, b = s["summary"]["a"], s["summary"]["b"]
     out = []
-    for g in s["games"]:
+    for i, g in enumerate(s["games"]):
         if g["error"]:
             continue
-        seat = "L" if g["left"] == a else "R"
+        if a == b:  # a mirror match (the control): games alternate left, right for each seed
+            seat = "L" if i % 2 == 0 else "R"
+        else:
+            seat = "L" if g["left"] == a else "R"
         out.append(((g["seed"], seat), g["final"][seat] - g["final"]["R" if seat == "L" else "L"]))
     return a, out
 
