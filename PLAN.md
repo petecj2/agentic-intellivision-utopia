@@ -1114,7 +1114,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | **S0** | **Memory switches:** each kind of haiku-memory-2's memory (`conversation`, `facts`, `rules`, `rounds`) on or off by spec, on any model; copies learn side by side; Ollama answering 4 requests at once | none | — | **done**, §11.1 |
 | **S1** | **Local pilot:** arm 0 (no memory) against arm 5 (all four kinds) on qwen3.6:35b-a3b, ~8 games each. Does it depart from the advice at all, and do the arms differ? | none | ~1–2 h | **next** |
 | **S2** | **Local screen of memory types**, if S1 shows departures: arms 0, 1, 3, 5 (below), 2 copies × 16 games each, against code-planner-fish | none | ~one night | after S1 |
-| **I** | **Decision-impact memory:** link decisions to what followed (measured) and to what they were worth (simulated), from every logged game; store in Agent Engine as `decision_impact`, retrieved by situation tags; then a fifth memory switch, `impact` | none to build; ~$0.30 an arm to test on Haiku | — | **built:** lessons in Agent Engine, the `impact` switch, and **haiku-memory-4** (§11.1); not yet played |
+| **I** | **Decision-impact memory:** link decisions to what followed (measured) and to what they were worth (simulated), from every logged game; store in Agent Engine as `decision_impact`, retrieved by situation tags; then a fifth memory switch, `impact` | none to build; ~$0.30 an arm to test on Haiku | — | **built and tested** (§11.1): no measurable gain with code-planner-fish advising, which Haiku follows in 85–90% of rounds |
 | **A2** | **Learning from not knowing:** code-planner-fish-memory starts expecting no gold from fishing; 4 copies × 16 games against code-planner-fish. With memory it should discover fishing; without memory it never would | none | ~30 min | **next** |
 | **B** | **Haiku:** the winning memory types from S2 against no memory (4 copies × 16 games an arm), against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.30 an arm | ~1 h | after S2, needs approval |
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
@@ -1280,6 +1280,26 @@ Done, with tests (173 pass), no API spend:
   a custom type `decision_impact` with the same tags, stores and embeds records, and
   retrieves with exact tag filters (agentengine-memory/README.md, with the one
   workaround: `user_id` in the request body).
+
+- **First memory-type test on Haiku (2026-10-20): no measurable effect, because the
+  advice decides almost everything.** Four arms, each 4 copies × 16 games (seeds
+  600–755, both seats, 10 × 30 s, lockstep) against code-planner-fish, all advised by
+  code-planner-fish, compared game by game with the no-memory arm on the same seed
+  and seat (`tools/memory_arms.py`). $1.26, no fallbacks, no failed retrievals.
+
+  | Arm | Spec | Margin vs code-planner-fish | Gain over no memory | Departs from the advice |
+  |---|---|---|---|---|
+  | no memory | `haiku-memory-2-fa[]` | −2.7 (−13.3 to +8.0) | — | 11% of rounds |
+  | haiku-memory-2's memory | `haiku-memory-2-fa` | −2.5 | +0.1 (−7.6 to +7.9) | 15% |
+  | impact only | `haiku-memory-2-fa[impact]` | −0.7 | +2.0 (−5.1 to +9.1) | 10% |
+  | both | `haiku-memory-4` | −0.5 | +2.2 (−5.5 to +9.8) | 13% |
+
+  With a strong advisor, Haiku follows it in 85–90% of rounds and fishes in 93–95%, so
+  each arm plays code-planner-fish's game with small changes: 9 to 16 of each arm's 64
+  games ended with exactly the no-memory game's margin. No arm beats the advisor, and
+  no memory beats no memory, by more than about 8 points a game. Learning curves are
+  flat. This is a ceiling on the test, not evidence that memory can't help: memory
+  can only change the few decisions the model makes for itself.
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
