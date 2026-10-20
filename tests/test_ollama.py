@@ -47,3 +47,18 @@ def test_specs_pick_the_agent_and_a_memory_folder_per_model():
     assert plain.FISH_ADVISOR and isinstance(plain.client, OllamaClient) and plain.MODEL == "qwen3:4b"
     mem = make_local("haiku-memory-2-fa@ollama:qwen3:4b")
     assert mem.memory_dir.name == "haiku-memory-2-fa@ollama-qwen3-4b"
+
+
+def test_a_claude_model_spec_sets_the_model_its_price_and_its_own_memory_folder():
+    from agentic_utopia.agents import specs
+    from agentic_utopia.agents.haiku import call_cost
+
+    agent = specs.build("haiku-memory-2[]@claude:claude-sonnet-5-5")
+    assert agent.MODEL == "claude-sonnet-5-5" and agent.switches == frozenset()
+    assert agent.memory_dir.name == "haiku-memory-2[]@claude-claude-sonnet-5-5"
+
+    class U:
+        input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens = 1e6, 1e6, 1e6, 1e6
+
+    assert call_cost(U(), "claude-sonnet-5-5") == 20 * call_cost(U(), "claude-haiku-5-5")
+    assert call_cost(U(), "qwen3:4b") == 0.0

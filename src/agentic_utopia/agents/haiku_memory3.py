@@ -203,7 +203,7 @@ class HaikuMemory3(HaikuMemory2):
                 output_config={"effort": self.EFFORT, "format": {"type": "json_schema", "schema": REFLECTION_SCHEMA}},
             )
             note.update(latency=round(time.monotonic() - t0, 2), request_id=getattr(response, "_request_id", None),
-                        cost=round(call_cost(response.usage), 6))
+                        cost=round(call_cost(response.usage, self.MODEL), 6))
             text = next((b.text for b in response.content if getattr(b, "type", "") == "text"), "")
             out = json.loads(text)
             rules = str(out["playbook"]).strip()

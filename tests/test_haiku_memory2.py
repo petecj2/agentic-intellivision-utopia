@@ -150,7 +150,7 @@ def test_conversation_switch_keeps_the_game_as_one_conversation(tmp_path):
 def test_specs_name_switches_models_and_copies(monkeypatch):
     from agentic_utopia.agents.specs import build, is_extended, parse
 
-    assert parse("haiku-memory-2-fa[facts,rules]@ollama:qwen3:4b") == ("haiku-memory-2-fa", "facts,rules", "qwen3:4b")
+    assert parse("haiku-memory-2-fa[facts,rules]@ollama:qwen3:4b") == ("haiku-memory-2-fa", "facts,rules", "ollama:qwen3:4b")
     assert is_extended("haiku-memory-2-fa[]") and not is_extended("haiku-memory-2-fa") and not is_extended("greedy")
     monkeypatch.setenv("UTOPIA_MEMORY_COPY", "2")
     a = build("haiku-memory-2-fa[facts,rules]")

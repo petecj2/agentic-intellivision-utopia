@@ -148,7 +148,7 @@ class HaikuMemory(HaikuStrategist):
         u = response.usage
         note["usage"] = {k: getattr(u, k, 0) or 0 for k in
                          ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
-        note["cost"] = round(call_cost(u), 6)
+        note["cost"] = round(call_cost(u, self.MODEL), 6)
         self.conversation.append({"role": "assistant", "content": response.content})
         if response.stop_reason != "end_turn":
             note["fallback"] = f"stop_reason {response.stop_reason}"
@@ -226,7 +226,7 @@ class HaikuMemory(HaikuStrategist):
                 output_config={"effort": self.EFFORT, "format": {"type": "json_schema", "schema": REFLECTION_SCHEMA}},
             )
             note.update(latency=round(time.monotonic() - t0, 2), request_id=getattr(response, "_request_id", None),
-                        cost=round(call_cost(response.usage), 6))
+                        cost=round(call_cost(response.usage, self.MODEL), 6))
             text = next((b.text for b in response.content if getattr(b, "type", "") == "text"), "")
             out = json.loads(text)
             playbook = str(out["playbook"]).strip()

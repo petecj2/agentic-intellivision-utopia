@@ -37,17 +37,24 @@ from .baselines import LATE, harbour_free, purchase
 from .haiku_prompt import PLAN_SCHEMA, SYSTEM_PROMPT, SYSTEM_PROMPT_FISH_ADVISOR
 
 MODEL = "claude-haiku-5-5"
-#: Dollars per million tokens (Claude API, prompts under 100K tokens).
-PRICE = {"input": 0.10, "output": 0.50, "cache_write": 0.125, "cache_read": 0.01}
+#: Dollars per million tokens (Claude API, prompts under 100K tokens; 5-minute cache writes).
+PRICES = {
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_write": 0.125, "cache_read": 0.01},
+    "claude-sonnet-5-5": {"input": 2.00, "output": 10.00, "cache_write": 2.50, "cache_read": 0.20},
+}
+PRICE = PRICES[MODEL]
 ITEMS = ("housing", "crops", "fishing_boat", "factory", "school", "hospital", "fort")
 
 
-def call_cost(usage) -> float:
-    """Dollars for one response's usage."""
+def call_cost(usage, model: str = MODEL) -> float:
+    """Dollars for one response's usage on ``model`` (a local model costs nothing)."""
+    price = PRICES.get(model)
+    if price is None:
+        return 0.0
     get = lambda k: getattr(usage, k, 0) or 0  # noqa: E731
-    return (get("input_tokens") * PRICE["input"] + get("output_tokens") * PRICE["output"]
-            + get("cache_creation_input_tokens") * PRICE["cache_write"]
-            + get("cache_read_input_tokens") * PRICE["cache_read"]) / 1e6
+    return (get("input_tokens") * price["input"] + get("output_tokens") * price["output"]
+            + get("cache_creation_input_tokens") * price["cache_write"]
+            + get("cache_read_input_tokens") * price["cache_read"]) / 1e6
 
 
 def _island_line(obs: Observation, side: str) -> tuple[str, bool]:
@@ -190,7 +197,7 @@ class HaikuStrategist(Agent):
         u = response.usage
         note["usage"] = {k: getattr(u, k, 0) or 0 for k in
                          ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
-        note["cost"] = round(call_cost(u), 6)
+        note["cost"] = round(call_cost(u, self.MODEL), 6)
         if response.stop_reason != "end_turn":
             note["fallback"] = f"stop_reason {response.stop_reason}"
             return note

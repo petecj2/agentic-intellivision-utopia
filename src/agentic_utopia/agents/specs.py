@@ -4,6 +4,7 @@
     haiku-memory-2-fa[facts,rules]                    only those kinds of memory
     haiku-memory-2-fa[]                               no memory (a summary of its last 4 rounds)
     haiku-memory-2-fa[conversation]@ollama:qwen3.6:35b-a3b    on a local model
+    haiku-memory-2@claude:claude-sonnet-5-5           on another Claude model
 
 Switches (agents/haiku_memory2.py, SWITCHES) apply to the haiku-memory-2 agents. Each
 spec with switches or a local model keeps its own memory folder, named after the spec,
@@ -19,13 +20,14 @@ from pathlib import Path
 
 from ..config import PROJECT_ROOT
 
-SPEC = re.compile(r"^(?P<base>[a-z0-9-]+)(?:\[(?P<switches>[a-z,]*)\])?(?:@ollama:(?P<model>.+))?$")
+SPEC = re.compile(r"^(?P<base>[a-z0-9-]+)(?:\[(?P<switches>[a-z,]*)\])?(?:@(?P<provider>ollama|claude):(?P<model>.+))?$")
 
 
 def parse(spec: str) -> tuple[str, str | None, str | None] | None:
-    """(base, switches text or None, local model or None), or None if it isn't this form."""
+    """(base, switches text or None, model or None), or None if it isn't this form.
+    A local model is "ollama:<model>", another Claude model "claude:<model>"."""
     m = SPEC.match(spec)
-    return (m["base"], m["switches"], m["model"]) if m else None
+    return (m["base"], m["switches"], m["model"] and f"{m['provider']}:{m['model']}") if m else None
 
 
 def is_extended(spec: str) -> bool:
@@ -51,7 +53,8 @@ def build(spec: str):
     base, switches, model = parse(spec)
     cls = REGISTRY[base]
     kwargs = {}
-    if model is not None:
+    provider, model = model.split(":", 1) if model else (None, None)
+    if provider == "ollama":
         kwargs["client"] = OllamaClient(model)
     if switches is not None:
         if not issubclass(cls, HaikuMemory2):
