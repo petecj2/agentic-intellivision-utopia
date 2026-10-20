@@ -65,6 +65,8 @@ def main() -> None:
             seat = "L" if g["left"] == a else "R"
             games.append(((g["seed"], seat), g["final"][seat] - g["final"]["R" if seat == "L" else "L"]))
         arms[a].append(games)
+    for copies in arms.values():
+        copies.sort(key=lambda c: min((k[0] for k, _ in c), default=0))  # copy k has the k-th first seed
     base = {k: m for copy in arms.get(baseline, []) for k, m in copy}
     print(f"against {opponent}; gains are game by game against {baseline!r} on the same seed and seat\n")
     curve = f"gain by block of {size} games (games paired)" if size else "first half  second half"

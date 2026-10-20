@@ -1359,9 +1359,11 @@ Done, with tests (173 pass), no API spend:
   larger), but a 30 × 60 game swings by ±100 or more, so 32 games an arm can't
   separate +30 from zero. The impact lessons alone did worse than no memory; added to
   haiku-memory-2's memory they added nothing. haiku-memory-4's rise from the first
-  half to the second is one copy's (copy 4: −180.5 over its first 4 games, +215.2 over
-  its last 4); its other three copies were flat or fell. So D doesn't show learning
-  across games; step L, with 32 games a copy, is the test of that.
+  half to the second is one copy's (copy 4, seeds 860–895: −180.5 over its first 4
+  games, +215.2 over its last 4); its other three copies were flat or fell. The same
+  copy's seeds rose in the other two memory arms too (−62.0 → +128.8 and −114.2 →
+  +121.0), so the rise belongs to those seeds, not to learning. D doesn't show
+  learning across games; step L, with 32 games a copy, is the test of that.
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
