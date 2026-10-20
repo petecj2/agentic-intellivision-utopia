@@ -114,6 +114,11 @@ class HaikuMemory(HaikuStrategist):
 
     # -- one round's decision: the conversation continues ---------------------------
 
+    def _add_question(self, message: str) -> None:
+        """This round's question joins the game's conversation (subclasses may start afresh).
+        Append-only: earlier turns are never edited, so cache and thinking stay valid."""
+        self.conversation.append({"role": "user", "content": message})
+
     def _decide(self, obs: Observation) -> dict:
         self._close_previous_round(obs)
         suggestion, predicted, score_if_nothing = self._plan_advice(obs)
@@ -124,8 +129,7 @@ class HaikuMemory(HaikuStrategist):
         self.round_log[obs.round] = {"round": obs.round, "gold_start": obs.me.gold, "holdings_start": self._holdings(obs),
                                      "spent": 0, "bought": [], "suggestion": list(suggestion),
                                      **self._round_features(obs)}
-        # Append-only: earlier turns are never edited, so cache and thinking stay valid.
-        self.conversation.append({"role": "user", "content": message})
+        self._add_question(message)
         t0 = self.asked_at = time.monotonic()
         try:
             response = self.client.messages.create(

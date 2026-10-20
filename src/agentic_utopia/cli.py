@@ -224,11 +224,15 @@ def cmd_agents(args: argparse.Namespace) -> int:
 def _check_agents(*specs: str) -> bool:
     from .agents.baselines import REGISTRY
 
-    from .agents.ollama import parse_spec
+    from .agents.specs import build, is_extended
 
     for spec in specs:
-        local = parse_spec(spec)
-        if local and local[0] in REGISTRY:
+        if is_extended(spec):
+            try:
+                build(spec)
+            except ValueError as exc:
+                print(exc, file=sys.stderr)
+                return False
             continue
         if spec not in REGISTRY and not spec.startswith("cmd:"):
             print(f"unknown agent {spec!r}; see `utopia-agent agents`, or use cmd:<command>", file=sys.stderr)

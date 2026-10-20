@@ -95,3 +95,69 @@ def test_population_control_facts_split_games_at_the_median():
     assert "under 10: won 0 of 2" in facts["schools.two_thirds"]["value"]
     assert "10 or more: won 2 of 2" in facts["schools.two_thirds"]["value"]
     assert "2,400" not in facts["census.two_thirds"]["value"] and "won 2 of 2" in facts["census.two_thirds"]["value"]
+
+
+# -- memory switches (PLAN.md section 11) -----------------------------------------------
+
+def switched(client, tmp_path, switches):
+    a = HaikuMemory2(client=client, memory_dir=tmp_path, switches=switches)
+    a.reset("L", 3, 30, 400)
+    a.set_mechanism("block")
+    return a
+
+
+def test_with_every_switch_off_it_sees_no_memory_but_still_records(tmp_path):
+    c = RulesClient()
+    a = agent(c, tmp_path)
+    play_three_rounds(a)
+    a.finish({"L": 130, "R": 120})
+    n = len(c.requests)
+    b = switched(c, tmp_path, [])
+    play_three_rounds(b)
+    for req in c.requests[n:]:
+        assert len(req["system"]) == 1  # the rules of the game only: no facts, no rules
+        assert len(req["messages"]) == 1  # no conversation: one question a round
+        assert "MOST SIMILAR ROUNDS" not in req["messages"][0]["content"]
+    assert "YOUR LAST ROUNDS:" in c.requests[-1]["messages"][0]["content"]  # what plain haiku gets
+    reflections = len([r for r in c.requests if "playbook" in json.dumps(r.get("output_config", {}))])
+    b.finish({"L": 120, "R": 130})
+    assert len([r for r in c.requests if "playbook" in json.dumps(r.get("output_config", {}))]) == reflections
+    assert len((tmp_path / "rounds.jsonl").read_text().splitlines()) == 6  # still recorded
+
+
+def test_each_switch_shows_only_its_own_memory(tmp_path):
+    c = RulesClient()
+    a = agent(c, tmp_path)
+    play_three_rounds(a)
+    a.finish({"L": 130, "R": 120})
+    for switches, facts, rules, rounds in ((["facts"], True, False, False), (["rules"], False, True, False),
+                                           (["rounds"], False, False, True)):
+        b = switched(c, tmp_path, switches)
+        b.act(obs(2, score=40, opp=35))
+        req = c.requests[-1]
+        memory = req["system"][1]["text"] if len(req["system"]) > 1 else ""
+        assert ("| record.overall |" in memory) == facts and ("[fishing.boats_lost]" in memory) == rules
+        assert ("MOST SIMILAR ROUNDS" in req["messages"][-1]["content"]) == rounds
+
+
+def test_conversation_switch_keeps_the_game_as_one_conversation(tmp_path):
+    c = RulesClient()
+    b = switched(c, tmp_path, ["conversation"])
+    play_three_rounds(b)
+    assert len(c.requests[-1]["messages"]) == 5  # rounds 1-2 questions and answers, then round 3
+
+
+def test_specs_name_switches_models_and_copies(monkeypatch):
+    from agentic_utopia.agents.specs import build, is_extended, parse
+
+    assert parse("haiku-memory-2-fa[facts,rules]@ollama:qwen3:4b") == ("haiku-memory-2-fa", "facts,rules", "qwen3:4b")
+    assert is_extended("haiku-memory-2-fa[]") and not is_extended("haiku-memory-2-fa") and not is_extended("greedy")
+    monkeypatch.setenv("UTOPIA_MEMORY_COPY", "2")
+    a = build("haiku-memory-2-fa[facts,rules]")
+    assert a.switches == {"facts", "rules"} and a.FISH_ADVISOR
+    assert a.memory_dir.name == "haiku-memory-2-fa[facts,rules]-copy2"
+    import pytest
+    with pytest.raises(ValueError):
+        build("haiku-memory-2-fa[sonar]")
+    with pytest.raises(ValueError):
+        build("haiku-fa[facts]")

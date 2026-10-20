@@ -46,4 +46,4 @@ def test_specs_pick_the_agent_and_a_memory_folder_per_model():
     plain = make_local("haiku-fa@ollama:qwen3:4b")
     assert plain.FISH_ADVISOR and isinstance(plain.client, OllamaClient) and plain.MODEL == "qwen3:4b"
     mem = make_local("haiku-memory-2-fa@ollama:qwen3:4b")
-    assert mem.memory_dir.name == "haiku-memory-2-fa@qwen3-4b"
+    assert mem.memory_dir.name == "haiku-memory-2-fa@ollama-qwen3-4b"

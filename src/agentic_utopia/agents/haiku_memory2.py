@@ -219,14 +219,38 @@ def describe_round(r: dict) -> str:
             f"{r['opponent_score']}. Game {result} by {abs(r['game_margin'])}.")
 
 
+#: The kinds of memory haiku-memory-2 can be given, each switchable (PLAN.md section 11):
+#: "conversation": the whole game so far as one conversation (off: only a summary of
+#:     its last 4 rounds, as plain haiku gets);
+#: "facts": the facts measured by code from earlier games;
+#: "rules": its own rules, rewritten after each game (off: no reflection call);
+#: "rounds": the 3 most similar rounds from earlier games, each round.
+SWITCHES = ("conversation", "facts", "rules", "rounds")
+
+
+def parse_switches(text: str) -> frozenset[str]:
+    """``"facts,rules"`` -> {"facts", "rules"}; ``""`` -> no memory at all."""
+    on = frozenset(x.strip() for x in text.split(",") if x.strip())
+    unknown = on - set(SWITCHES)
+    if unknown:
+        raise ValueError(f"unknown memory switch(es) {sorted(unknown)}; choose from {', '.join(SWITCHES)}")
+    return on
+
+
 class HaikuMemory2(HaikuMemory):
     """Haiku with memory split by kind: code-measured facts, its own rules citing
-    them, and the most similar rounds from earlier games each round."""
+    them, and the most similar rounds from earlier games each round. Each kind can be
+    switched off (``switches``) to find out which of them helps."""
 
     name = "haiku-memory-2"
+    #: The kinds of memory it plays with; every one by default. Whatever is switched off
+    #: is still recorded (rounds, facts, the ledger) but never shown to the model.
+    switches: frozenset[str] = frozenset(SWITCHES)
 
-    def __init__(self, client=None, memory_dir: Path | None = None) -> None:
+    def __init__(self, client=None, memory_dir: Path | None = None, switches=None) -> None:
         super().__init__(client, memory_dir or MEMORY_DIR)
+        if switches is not None:
+            self.switches = frozenset(switches)
 
     def reset(self, side, rounds, seconds, seed=0):
         super().reset(side, rounds, seconds, seed)
@@ -251,10 +275,32 @@ class HaikuMemory2(HaikuMemory):
         return json.loads(path.read_text()) if path.exists() else {}
 
     def _system(self) -> list[dict]:
-        memory = (f"# Facts measured from your earlier games (computed by code: exact)\n\n{facts_table(self.facts)}\n\n"
-                  f"# Your rules (written by you after earlier games)\n\n{self.playbook}")
-        return [{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}},
-                {"type": "text", "text": memory, "cache_control": {"type": "ephemeral"}}]
+        parts = []
+        if "facts" in self.switches:
+            parts.append(f"# Facts measured from your earlier games (computed by code: exact)\n\n{facts_table(self.facts)}")
+        if "rules" in self.switches:
+            parts.append(f"# Your rules (written by you after earlier games)\n\n{self.playbook}")
+        system = [{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}}]
+        if parts:
+            system.append({"type": "text", "text": "\n\n".join(parts), "cache_control": {"type": "ephemeral"}})
+        return system
+
+    def _add_question(self, message: str) -> None:
+        if "conversation" in self.switches:
+            return super()._add_question(message)
+        # No conversation: this round's question alone, with a summary of its last 4
+        # rounds (what plain haiku gets), and a fresh exchange each round.
+        done = [r for k, r in sorted(self.round_log.items()) if "score" in r]
+        if done:
+            lines = [f"- Round {r['round']}: bought {[b for b in r.get('bought', []) if b != 'rebels'] or 'nothing'}"
+                     f"{', sent ' + str(r['bought'].count('rebels')) + ' rebels' if 'rebels' in r.get('bought', []) else ''}"
+                     f"{', fished' if r.get('fished_frames', 0) >= 300 else ''}; you then scored {r['score']}."
+                     for r in done[-4:]]
+            summary = "YOUR LAST ROUNDS:\n" + "\n".join(lines)
+            ask = "Give this round's plan."
+            message = (message.replace(ask, f"{summary}\n\n{ask}", 1) if ask in message
+                       else f"{message}\n\n{summary}")
+        self.conversation = [{"role": "user", "content": message}]
 
     # -- each round: record the situation, recall similar ones ----------------------------
 
@@ -272,7 +318,7 @@ class HaikuMemory2(HaikuMemory):
                 "opp_houses": count(other, "housing")}
 
     def _round_context(self, obs: Observation) -> str:
-        if not self.past_rounds:
+        if not self.past_rounds or "rounds" not in self.switches:
             return ""
         now = {"round": obs.round, "gold_start": obs.me.gold, **self._round_features(obs)}
         near = similar_rounds(now, self.past_rounds)
@@ -317,6 +363,8 @@ class HaikuMemory2(HaikuMemory):
         self.facts = compute_facts(games, self.past_rounds + episodes)
         (self.memory_dir / "facts.json").write_text(json.dumps(self.facts, indent=1) + "\n")
 
+        if "rules" not in self.switches:  # no rules to write: no reflection call
+            return
         note = {"reflection": True, "playbook_version_before": self.playbook_version}
         t0 = time.monotonic()
         try:
@@ -357,6 +405,6 @@ class HaikuMemory2FishAdvisor(HaikuMemory2):
     name = "haiku-memory-2-fa"
     FISH_ADVISOR = True
 
-    def __init__(self, client=None, memory_dir: Path | None = None) -> None:
+    def __init__(self, client=None, memory_dir: Path | None = None, switches=None) -> None:
         super().__init__(client, memory_dir or Path(os.environ.get(
-            "UTOPIA_HAIKU_MEMORY2_FA_DIR", PROJECT_ROOT / "agent_memory" / "haiku-memory-2-fa")))
+            "UTOPIA_HAIKU_MEMORY2_FA_DIR", PROJECT_ROOT / "agent_memory" / "haiku-memory-2-fa")), switches)

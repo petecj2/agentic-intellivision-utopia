@@ -10,7 +10,7 @@ memory, then plays on a local model by spec::
     haiku-fa@ollama:qwen3.6:35b-a3b              plain, advised by code-planner-fish
     haiku-memory-2-fa@ollama:qwen3.6:35b-a3b     the same with memory-2's memory
 
-A memory agent on a local model keeps its own memory folder (agent_memory/<agent>@<model>),
+A memory agent on a local model keeps its own memory folder (agent_memory/<spec>),
 so models never share what they learned. Usage is recorded as local tokens, so the
 logged API cost stays 0.
 """
@@ -18,12 +18,9 @@ logged API cost stays 0.
 from __future__ import annotations
 
 import json
-import re
 import urllib.request
-from pathlib import Path
 from types import SimpleNamespace
 
-from ..config import PROJECT_ROOT
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 #: Context window to ask for: the rules prompt alone is about 3,100 tokens, and the
@@ -75,22 +72,13 @@ class OllamaClient:
 
 
 def parse_spec(spec: str) -> tuple[str, str] | None:
-    """``agent@ollama:model`` -> (agent, model), else None."""
+    """``agent@ollama:model`` -> (agent, model), else None. (Full spec syntax: agents/specs.py.)"""
     base, sep, model = spec.partition("@ollama:")
     return (base, model) if sep and base and model else None
 
 
 def make_local(spec: str):
-    """The strategist ``agent`` running on the local ``model``."""
-    from .baselines import REGISTRY
+    """The strategist ``agent`` running on the local ``model`` (see agents/specs.py)."""
+    from .specs import build
 
-    base, model = parse_spec(spec)
-    cls = REGISTRY[base]
-    client = OllamaClient(model)
-    if "memory" in base:
-        folder = PROJECT_ROOT / "agent_memory" / f"{base}@{re.sub(r'[^A-Za-z0-9_.-]+', '-', model)}"
-        agent = cls(client=client, memory_dir=Path(folder))
-    else:
-        agent = cls(client=client)
-    agent.MODEL = model
-    return agent
+    return build(spec)

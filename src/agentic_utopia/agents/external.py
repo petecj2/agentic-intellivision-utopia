@@ -236,11 +236,10 @@ def make_agent(spec: str, side: str, run_dir: Path):
         host.listen()
         host.spawn(spec[4:], side, run_dir / f"agent-{side}.log")
         return host.accept(), host.close
-    from .ollama import make_local, parse_spec
+    from .specs import build, is_extended
 
-    local = parse_spec(spec)
-    if local and local[0] in REGISTRY:
-        return make_local(spec), (lambda: None)
+    if is_extended(spec):
+        return build(spec), (lambda: None)
     if spec not in REGISTRY:
         raise ExternalAgentError(f"unknown agent {spec!r}; see `utopia-agent agents`, or use cmd:<command>")
     return REGISTRY[spec](), (lambda: None)

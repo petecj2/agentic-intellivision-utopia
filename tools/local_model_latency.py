@@ -5,6 +5,7 @@ chat API with the plan's JSON schema, a few times, and prints latency and whethe
 answer parsed. No API cost.
 
     uv run python tools/local_model_latency.py qwen3.6:35b-a3b qwen3:4b
+    uv run python tools/local_model_latency.py --parallel qwen3.6:35b-a3b 1 4   # throughput
 """
 
 import json
@@ -48,5 +49,24 @@ def main() -> None:
             print(f"  try {i + 1}: {dt:5.1f} s, {tokens} tokens out, plan {plan}", flush=True)
 
 
+def parallel(model: str, n: int) -> None:
+    """n decisions at once: wall time, and decisions a minute."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    obs = Observation(1000, "L", 1, 10, 30, 28, state())
+    message = round_message(obs, ("factory", "crops", "crops"), 528, 12, [])
+    t0 = time.monotonic()
+    with ThreadPoolExecutor(n) as pool:
+        times = [f.result()[0] for f in [pool.submit(ask, model, message) for _ in range(n)]]
+    wall = time.monotonic() - t0
+    print(f"  {n} at once: {wall:.1f} s wall (each {min(times):.0f}-{max(times):.0f} s), "
+          f"{n / wall * 60:.1f} decisions a minute", flush=True)
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1] == "--parallel":  # tools/local_model_latency.py --parallel MODEL N [N ...]
+        print(f"== {sys.argv[2]}", flush=True)
+        for n in sys.argv[3:]:
+            parallel(sys.argv[2], int(n))
+    else:
+        main()

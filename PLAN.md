@@ -1111,8 +1111,11 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | 1 | 30 × 60 write-up, the crashed game, tidy this file | $0.02 | — | **done**, §7.12 |
 | 2 | code-planner-fish, the control | none | — | **done**, §7.12 |
 | A | Fishing-advisor agents (`-fa`), population facts, model-free memory arm, local models via Ollama, analysis tool, anchor fix | none | — | **done**, §11.1 |
+| **S0** | **Memory switches:** each kind of haiku-memory-2's memory (`conversation`, `facts`, `rules`, `rounds`) on or off by spec, on any model; copies learn side by side; Ollama answering 4 requests at once | none | — | **done**, §11.1 |
+| **S1** | **Local pilot:** arm 0 (no memory) against arm 5 (all four kinds) on qwen3.6:35b-a3b, ~8 games each. Does it depart from the advice at all, and do the arms differ? | none | ~1–2 h | **next** |
+| **S2** | **Local screen of memory types**, if S1 shows departures: arms 0, 1, 3, 5 (below), 2 copies × 16 games each, against code-planner-fish | none | ~one night | after S1 |
 | **A2** | **Learning from not knowing:** code-planner-fish-memory starts expecting no gold from fishing; 4 copies × 16 games against code-planner-fish. With memory it should discover fishing; without memory it never would | none | ~30 min | **next** |
-| **B** | **Haiku:** haiku-fa against haiku-memory-2-fa (4 copies × 16 games), both against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.60 | ~1 h | needs approval |
+| **B** | **Haiku:** the winning memory types from S2 against no memory (4 copies × 16 games an arm), against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.30 an arm | ~1 h | after S2, needs approval |
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
 | C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
 | D | **Long games:** the stronger pair at 30 × 60 s on Haiku, 20 games an arm | ~$0.70 | ~1 h | after B |
@@ -1120,6 +1123,23 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
 | 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
 | 7 | Step 9 tournament: round-robin, Elo, intervals | depends | — | open |
+
+**Memory types screened** (S2; each a spec of haiku-memory-2-fa):
+
+| Arm | Spec | Within the game | Across games |
+|---|---|---|---|
+| 0 | `haiku-memory-2-fa[]` | summary of its last 4 rounds | none |
+| 1 | `haiku-memory-2-fa[conversation]` | the whole game as one conversation | none |
+| 2 | `haiku-memory-2-fa[facts]` | summary | facts measured by code |
+| 3 | `haiku-memory-2-fa[facts,rules]` | summary | facts and its own rules citing them |
+| 4 | `haiku-memory-2-fa[rounds]` | summary | the 3 most similar past rounds |
+| 5 | `haiku-memory-2-fa` | conversation | everything (haiku-memory-2) |
+
+Arms 0, 1, 3 and 5 first (the biggest questions); 2 and 4 if they're needed to tell
+which of facts, rules or rounds does the work. The reason for screening types before
+models: the one clean result so far is about type, not model. haiku-memory-3 had
+haiku-memory-2's content and model, retrieved by vector search instead of by the
+numbers, and was clearly worse (−24.4 a game, −44.6 to −4.3).
 
 **Budget:** B, C2 and D come to about $9–13 of the $20.16 in API credit; A2 and C1
 cost nothing. Every API run gets a cost estimate and approval first.
@@ -1204,6 +1224,13 @@ Done, with tests (173 pass), no API spend:
   the control already carries that memory; the only change is the expected cost of a
   sunk boat, which makes fishing look slightly worse. The test of memory here has to
   start from not knowing: §11, step A2.
+
+- **Memory switches** (S0): haiku-memory-2's four kinds of memory, each on or off by
+  spec (`haiku-memory-2-fa[facts,rules]`), combined with any model
+  (`...@ollama:qwen3.6:35b-a3b`); off means recorded but never shown, and no rules
+  means no reflection call. Each spec has its own folder, `UTOPIA_MEMORY_COPY=N` makes
+  copies (`agents/specs.py`). Ollama now answers 4 requests at once
+  (`OLLAMA_NUM_PARALLEL=4`, through launchctl, until the Mac restarts).
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.

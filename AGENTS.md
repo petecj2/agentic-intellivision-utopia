@@ -502,6 +502,14 @@ flowchart TD
   (PLAN.md §11); haiku-memory-2-fa keeps its memory in `agent_memory/haiku-memory-2-fa/`.
 - Facts also cover population control: schools and census two-thirds of the way
   through a game, against the result (PLAN.md §11.1).
+- **Each kind of memory can be switched off**, to find out which one helps (PLAN.md
+  §11): `conversation` (the whole game as one conversation; off, it gets a summary
+  of its last 4 rounds, like plain haiku), `facts`, `rules` (off, there is no
+  reflection call) and `rounds` (similar past rounds). Name the ones it keeps:
+  `haiku-memory-2-fa[facts,rules]`, or `haiku-memory-2-fa[]` for none. What is
+  switched off is still recorded, never shown. Each spec gets its own memory folder
+  (`agent_memory/<spec>`), and `UTOPIA_MEMORY_COPY=N` adds `-copyN` so copies of one
+  arm learn side by side.
 - Files in `agent_memory/haiku-memory-2/` (`UTOPIA_HAIKU_MEMORY2_DIR` to move them);
   games run one after another, like haiku-memory.
 
@@ -712,7 +720,10 @@ uv run utopia-agent play --left "haiku-fa@ollama:qwen3.6:35b-a3b" --right code-p
 
 `agents/ollama.py` gives the agent a client that speaks to Ollama but looks like the
 Anthropic one, so the memory agents run unchanged, each model with its own memory
-folder. A decision takes 37–45 s on qwen3.6:35b-a3b and 81–89 s on qwen3:4b (M5 Max),
+folder. Switches and a local model combine:
+`haiku-memory-2-fa[conversation]@ollama:qwen3.6:35b-a3b` (`agents/specs.py`). Ollama
+is set to answer 4 requests at once (`launchctl setenv OLLAMA_NUM_PARALLEL 4`, then
+restart the Ollama app); that setting lasts until the Mac restarts. A decision takes 37–45 s on qwen3.6:35b-a3b and 81–89 s on qwen3:4b (M5 Max),
 so run them in lockstep.
 
 ## 7. Adding an agent
