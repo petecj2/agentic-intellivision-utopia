@@ -7,7 +7,11 @@ its gain over the BASELINE arm on the same seed and seat with a 95% interval, ho
 of those games it was ahead in, and its learning curve (each copy's first half of
 games against its second half, against the baseline on the same games).
 
+With --blocks N the curve is in blocks of N games instead of halves (games 1..N,
+N+1..2N, ... of each copy, pooled over copies), and each copy gets its own line.
+
     uv run python tools/memory_arms.py 20261020-00 "haiku-memory-2-fa[]" [code-planner-fish]
+    uv run python tools/memory_arms.py --blocks 8 20261021 "haiku-memory-2-fa[]"
 """
 
 import glob
@@ -25,9 +29,29 @@ def ci(xs):
     return f"{m:+.1f} ({m - 1.96 * se:+.1f} to {m + 1.96 * se:+.1f})"
 
 
+def block_means(copies, base, size):
+    """Mean gain over the baseline in each block of `size` games, pooled over copies."""
+    blocks = defaultdict(list)
+    for c in copies:
+        for i, (k, m) in enumerate(c):
+            if k in base:
+                blocks[i // size].append(m - base[k])
+    return [blocks[b] for b in sorted(blocks)]
+
+
+def fmt_blocks(blocks):
+    return "  ".join(f"{st.mean(g):+7.1f} ({len(g)})" for g in blocks)
+
+
 def main() -> None:
-    since, baseline = sys.argv[1], sys.argv[2]
-    opponent = sys.argv[3] if len(sys.argv) > 3 else "code-planner-fish"
+    args = sys.argv[1:]
+    size = 0
+    if "--blocks" in args:
+        i = args.index("--blocks")
+        size = int(args[i + 1])
+        del args[i:i + 2]
+    since, baseline = args[0], args[1]
+    opponent = args[2] if len(args) > 2 else "code-planner-fish"
     arms = defaultdict(list)  # spec -> [copy: [((seed, seat), margin) in order]]
     for f in sorted(glob.glob(f"runs/{since}*-series-*/series.json")):
         s = json.load(open(f))
@@ -43,8 +67,8 @@ def main() -> None:
         arms[a].append(games)
     base = {k: m for copy in arms.get(baseline, []) for k, m in copy}
     print(f"against {opponent}; gains are game by game against {baseline!r} on the same seed and seat\n")
-    print(f"{'arm':38} {'games':>5}  {'margin vs opponent':>26}  {'gain over baseline':>26}  ahead  "
-          f"first half  second half")
+    curve = f"gain by block of {size} games (games paired)" if size else "first half  second half"
+    print(f"{'arm':38} {'games':>5}  {'margin vs opponent':>26}  {'gain over baseline':>26}  ahead  {curve}")
     for arm in sorted(arms, key=lambda a: (a != baseline, a)):
         copies = arms[arm]
         margins = [m for c in copies for _, m in c]
@@ -53,9 +77,16 @@ def main() -> None:
             gains = [m - base[k] for c in copies for k, m in c if k in base]
             early = [m - base[k] for c in copies for k, m in c[: len(c) // 2] if k in base]
             late = [m - base[k] for c in copies for k, m in c[len(c) // 2:] if k in base]
-            line += (f"  {ci(gains):>26}  {sum(g > 0 for g in gains):2d}/{len(gains):<3d}"
-                     f"  {st.mean(early):+9.1f}  {st.mean(late):+10.1f}")
+            line += f"  {ci(gains):>26}  {sum(g > 0 for g in gains):2d}/{len(gains):<3d}"
+            if size:
+                line += "  " + fmt_blocks(block_means(copies, base, size))
+            else:
+                line += f"  {st.mean(early):+9.1f}  {st.mean(late):+10.1f}"
         print(line)
+        if size and arm != baseline and base:
+            for n, c in enumerate(copies, 1):
+                print(f"{'  copy ' + str(n):38} {len(c):5d}  {'':26}  {'':26}  {'':5}  "
+                      + fmt_blocks(block_means([c], base, size)))
 
 
 if __name__ == "__main__":

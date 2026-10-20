@@ -1162,8 +1162,8 @@ haiku-memory-4 get better the more games it has played?
   copy N starts at 900 + 100·(N−1), stepping by 5.
 - **Measure:** the gain over no memory game by game, in blocks of 8 (games 1–8, 9–16,
   17–24, 25–32), per copy and pooled. If memory helps, the gain should rise from block
-  to block; without memory there is nothing to learn. `tools/memory_arms.py` compares
-  halves today and needs a blocks option.
+  to block; without memory there is nothing to learn. `tools/memory_arms.py --blocks 8`
+  reports them.
 - **What grows:** in haiku-memory-4, only haiku-memory-2's part (facts, rules, past
   rounds). Its decision-impact lessons stay fixed (scope `decision-impact-v1`).
 - **Then, only if the gain climbs:** a second run that rebuilds the impact lessons
