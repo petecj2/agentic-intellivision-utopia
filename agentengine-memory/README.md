@@ -37,4 +37,9 @@ similarity, so it finds records for the same situation, not the same wording.
   `.../retrieve`) through the SDK's own transport with `user_id` in the body.
   Checked 2026-10-20: saved, embedded, and retrieved with tag filters (a 30-round
   middle-game filter returned only that record; a 10-round filter only the other).
+- **Local retrieval isn't scoped by user.** A retrieve under a scope with no records
+  still returned every `decision_impact` record, so `ImpactStore` keeps only its own
+  scope's results. There is no SDK delete for custom types; locally, delete in MongoDB:
+  `docker exec agentengine-memory-mongodb-1 mongosh --quiet mdb_memory_<project> --eval
+  'db.decision_impact.deleteMany({user_id: "<scope>"})'`.
 

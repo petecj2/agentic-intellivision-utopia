@@ -559,6 +559,86 @@ flowchart TD
 
 ---
 
+### Decision-impact memory (`decision_impact`)
+
+**A memory, not yet an agent: what a decision, or a run of decisions, led to, computed
+by code from every logged game, kept in Agent Engine as a custom memory type and
+retrieved by the situation the agent is in.**
+
+Every memory above stores what was done and how that round or game ended. This one
+links a decision in round k to what came after it. The idea came from asking whether
+memory had been missing the impact of decisions, not just their record (PLAN.md §11).
+
+```mermaid
+flowchart TD
+    A["Every logged game, every player<br/>(runs/**/result.json)"] --> B["Island-rounds: the situation, what was bought,<br/>fishing gold, the round's score against the opponent's"]
+    B --> C["Measured: the score gap next round,<br/>over 5 rounds and to the end"]
+    B --> D["Simulated: the round with and without one purchase,<br/>the planner playing the rest in both"]
+    B --> E["Runs of decisions: 10-round windows<br/>(5 in 10-round games) and what followed"]
+    C --> F["Lessons: one short text per situation and choice,<br/>with its numbers and how many cases"]
+    D --> F
+    E --> F
+    F --> G["Agent Engine custom type decision_impact,<br/>tagged by situation"]
+    G --> H["Each round: exact filters on the situation's tags,<br/>then ranked by similarity to the question"]
+```
+
+**Tags** (declared in `agentengine-memory/project-config.yaml`; create-only, so they
+can't be changed once the server has made the type):
+
+| Tag | Values | Meaning |
+|---|---|---|
+| `game_length` | 10, 30 | rounds in the game |
+| `phase` | early, middle, late | the game in thirds |
+| `census_band` | under_1200, 1200_1600, over_1600, any | the island's census at the round's start (`any` for runs) |
+| `schools_gap` | behind, level, ahead, any | its schools against the opponent's |
+| `kind` | decision, pattern | one purchase, or a run of decisions |
+| `choice` | housing, school, factory, crops, fishing_boat, hospital (decisions); school, housing, fishing_boat, rounds_fished (patterns) | what the lesson is about |
+| `source` | all | whose games (every lesson so far pools every player) |
+
+An example lesson, retrieved for "round 15 of 30, census 1,450, 3 schools against the
+opponent's 6, 70 gold: a house or a school?":
+
+> 30-round game, middle rounds, census 1,200 to 1,600, fewer schools than the
+> opponent: buying a school was worth +4 points by the game's end (+3 the next round,
+> +4 over 5 rounds; 118 cases); one more than was bought, when affordable, would have
+> been worth +7 by the end (+3 the next round; 11 cases); measured, rounds that bought
+> one were followed by a score gap +45 over the next 5 rounds against rounds that
+> didn't (118 against 109).
+
+The simulated and measured numbers can disagree this much (+4 against +45): the
+measured one also carries how well those games were already going, so a lesson shows
+both and says which is which.
+
+- **What it's built from:** 292 games (identical code-vs-code repeats dropped), 7,240
+  island-rounds (planner 5,090, LLM 2,040, other 110), 1,892 windows; 121 lessons
+  (105 decision, 16 pattern), each resting on at least 10 cases.
+- **How far ahead it looks:** next round, 5 rounds and the end of the game, because
+  the next round alone points the wrong way about a quarter of the time in 10-round
+  games, and a single decision's effect is mostly visible within 5 rounds (10-round
+  games) or 3 (30-round games, where later play catches up). In long games runs of
+  decisions carry the effect, so they get their own lessons.
+- **What it says** (PLAN.md §11.1): in 10-round games a house is worth +15 to +18 by
+  the end, and one more school or factory than was bought costs 23 to 57 while looking
+  +1 to +3 the next round. In 30-round games single purchases are worth a few points
+  (boats more); 3+ schools in the first 10 rounds were followed by +46 to the end,
+  against +4 for 1–2, and buying 2+ boats in 10 rounds by −93 to −117.
+- **The simulator** is the step 5 economy model: replaying each island's logged
+  purchases gets round scores exact 53% of the time and within 5 points 84%.
+- **Files:** `src/agentic_utopia/impact.py` (extraction), `impact_memory.py` (lessons
+  and the Agent Engine store), `tools/impact_report.py` (records and
+  `agent_memory/decision-impact/report.md`, about 7 minutes on 16 cores),
+  `tools/impact_to_agent_engine.py` (lessons into Agent Engine, then a retrieval check).
+- **Two local workarounds** (agentengine-memory/README.md): the SDK's `save` and
+  `retrieve` don't send a `user_id` for custom types, so the store posts through the
+  SDK's transport with it in the body; and local retrieval isn't scoped by user, so
+  the store keeps only its own scope's records (`decision-impact-v1`).
+- **Not an agent yet:** the next step is a memory switch, `impact`, that puts the
+  lessons for the current situation into each round's message.
+- **Weakness:** the simulator has the planner play the rest, so the planner's own
+  choices tend to look right; measured outcomes also carry how well each game was
+  already going; and there are only 36 thirty-round games, so the long-game lessons
+  rest on small samples.
+
 ## 4. Side by side
 
 | | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | code-planner-fish | haiku | haiku-memory | haiku-memory-2 | haiku-memory-3 |

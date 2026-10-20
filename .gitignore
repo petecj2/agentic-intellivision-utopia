@@ -14,3 +14,4 @@ __pycache__/
 
 # Decision-impact records: rebuilt by tools/impact_report.py (about 7 minutes)
 agent_memory/decision-impact/*.jsonl
+!agent_memory/decision-impact/lessons.jsonl
