@@ -74,6 +74,10 @@ class MatchResult:
                 "command_log": self.command_log}
 
 
+#: Seconds to wait for each frame from the bridge in lockstep (see run_match).
+LOCKSTEP_STEP_TIMEOUT = 600.0
+
+
 def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, seconds: int,
               seed: int = 400, step_timeout: float = 30.0, on_round=None, view: str = "player") -> MatchResult:
     """``view``: what agents are shown, "player" (a player's-eye view, the default) or
@@ -95,6 +99,11 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
     seen_done: set[int] = set()
     game_over_at = None
     result.mechanism = server.wait_for_hello(timeout=step_timeout).mechanism
+    if result.mechanism == "block":
+        # Lockstep: the emulator only ever waits on us, so a slow frame is a loaded machine,
+        # not a dead bridge. 16 lockstep 30-round games at once (each MAME spinning while
+        # its agents think, two-level planning from round 19) passed 30 s (2026-10-20).
+        step_timeout = max(step_timeout, LOCKSTEP_STEP_TIMEOUT)
     for agent in agents.values():
         if hasattr(agent, "set_mechanism"):  # external agents: block in lockstep only
             agent.set_mechanism(result.mechanism)
