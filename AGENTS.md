@@ -515,6 +515,10 @@ flowchart TD
   switched off is still recorded, never shown. Each spec gets its own memory folder
   (`agent_memory/<spec>`), and `UTOPIA_MEMORY_COPY=N` adds `-copyN` so copies of one
   arm learn side by side.
+- **claude-memory-2** is haiku-memory-2 under a name that fits any Claude model:
+  Claude Haiku 5.5 by default, another with `@claude:<model>`
+  (`claude-memory-2[]@claude:claude-sonnet-5-5`). Its memory folder is named after its
+  spec, and cost is priced by the model that made each call.
 - Files in `agent_memory/haiku-memory-2/` (`UTOPIA_HAIKU_MEMORY2_DIR` to move them);
   games run one after another, like haiku-memory.
 

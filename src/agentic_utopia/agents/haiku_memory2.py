@@ -439,6 +439,19 @@ class HaikuMemory2(HaikuMemory):
         self.notes.append(note)
 
 
+class ClaudeMemory2(HaikuMemory2):
+    """haiku-memory-2 under a name that fits any Claude model: Claude Haiku 5.5 by default,
+    another with ``@claude:<model>`` (agents/specs.py). Its memory folder is named after
+    its spec, so it never shares haiku-memory-2's."""
+
+    name = "claude-memory-2"
+
+    def __init__(self, client=None, memory_dir: Path | None = None, switches=None) -> None:
+        from .specs import memory_folder
+
+        super().__init__(client, memory_dir or memory_folder(self.name), switches)
+
+
 class HaikuMemory2FishAdvisor(HaikuMemory2):
     """haiku-memory-2 advised by code-planner-fish (PLAN.md section 11), with its own memory."""
 

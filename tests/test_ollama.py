@@ -62,3 +62,14 @@ def test_a_claude_model_spec_sets_the_model_its_price_and_its_own_memory_folder(
 
     assert call_cost(U(), "claude-sonnet-5-5") == 20 * call_cost(U(), "claude-haiku-5-5")
     assert call_cost(U(), "qwen3:4b") == 0.0
+
+
+def test_claude_memory_2_is_haiku_memory_2_on_any_claude_model_with_its_own_folder(monkeypatch):
+    from agentic_utopia.agents import specs
+    from agentic_utopia.agents.baselines import REGISTRY
+
+    monkeypatch.setenv("UTOPIA_MEMORY_COPY", "3")
+    plain = REGISTRY["claude-memory-2"]()
+    assert plain.MODEL == "claude-haiku-5-5" and plain.memory_dir.name == "claude-memory-2-copy3"
+    sonnet = specs.build("claude-memory-2[]@claude:claude-sonnet-5-5")
+    assert sonnet.MODEL == "claude-sonnet-5-5" and sonnet.memory_dir.name == "claude-memory-2[]@claude-claude-sonnet-5-5-copy3"
