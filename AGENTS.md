@@ -610,7 +610,11 @@ flowchart TD
 - **Weakness:** its lessons are only as good as the extraction (the planner plays the
   rest of every simulated game, measured outcomes carry how well games were going,
   and the long-game lessons rest on 36 games), and they stay fixed while it plays.
-  Not yet played.
+- **Results** (PLAN.md §11.1, against code-planner-fish, game by game against the
+  no-memory arm `haiku-memory-2-fa[]`): at 10 × 30 s, +2.2 a game (64 games, interval
+  −5.5 to +9.8); at 30 × 60 s, +30.3 (32 games, −55.9 to +116.5), no better than
+  haiku-memory-2-fa's memory alone (+32.9). The lessons on their own
+  (`haiku-memory-2-fa[impact]`) were −21.1. Nothing yet clear of zero.
 
 ### Decision-impact memory (`decision_impact`)
 

@@ -1119,7 +1119,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | **B** | **Haiku:** the winning memory types from S2 against no memory (4 copies × 16 games an arm), against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.30 an arm | ~1 h | after S2, needs approval |
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
 | C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
-| D | **Long games:** the four arms of the first Haiku test (§11.1) at 30 × 60 s, 4 copies × 8 games an arm (seeds 800–875), against code-planner-fish | ~$2–3 | ~2½–3 h at 8 games at once | **running** (2026-10-20, §11.1) |
+| D | **Long games:** the four arms of the first Haiku test (§11.1) at 30 × 60 s, 4 copies × 8 games an arm (seeds 800–875), against code-planner-fish | ~$2–3 | ~2½–3 h at 8 games at once | **done** (2026-10-20, $2.36; §11.1) |
 | **L** | **Long learning curve:** haiku-memory-4 against no memory, 4 copies × 32 games an arm at 30 × 60 s; does the gain over no memory grow from block to block? (below) | ~$5 | ~5–6 h | after D |
 | 3 | Why long games flip | none | — | started (§7.12): schools, population, pirates |
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
@@ -1331,7 +1331,7 @@ Done, with tests (173 pass), no API spend:
   flat. This is a ceiling on the test, not evidence that memory can't help: memory
   can only change the few decisions the model makes for itself.
 
-- **The same four arms at 30 × 60 s (step D, running 2026-10-20).** 4 copies × 8
+- **The same four arms at 30 × 60 s (step D, 2026-10-20).** 4 copies × 8
   games an arm, seeds 800–875. The first launch, 16 games at once, panicked the
   machine (watchdog timeout, memory compressor full): in lockstep, bridge.lua's wait
   loop spins about a million times a second without yielding, its garbage outran
@@ -1341,6 +1341,27 @@ Done, with tests (173 pass), no API spend:
   the 30-minute lockstep wait timeout, so a laptop sleep no longer ends the games
   waiting in it. Relaunched from empty memory, 8 games at once (the interrupted runs
   are in `runs/_interrupted-20261020/`). Games take 6–12 minutes and about $0.016.
+
+  **Result: memory looks about +30 a game better than no memory, but nothing is
+  clear of the noise.** 128 games, $2.36 ($0.018 a game), no errors; it ran through a
+  multi-hour laptop sleep without losing a game. Compared game by game with the
+  no-memory arm on the same seed and seat (`tools/memory_arms.py
+  "20261020-[01][2-9]" "haiku-memory-2-fa[]"`):
+
+  | Arm | Spec | Margin vs code-planner-fish | Gain over no memory | Ahead | First half → second half |
+  |---|---|---|---|---|---|
+  | no memory | `haiku-memory-2-fa[]` | −2.1 (−73.5 to +69.4) | — | — | — |
+  | haiku-memory-2's memory | `haiku-memory-2-fa` | +30.8 | +32.9 (−58.1 to +123.9) | 17/32 | +32.0 → +33.8 |
+  | impact only | `haiku-memory-2-fa[impact]` | −23.1 | −21.1 (−114.1 to +72.0) | 11/32 | −44.1 → +2.0 |
+  | both | `haiku-memory-4` | +28.2 | +30.3 (−55.9 to +116.5) | 18/32 | +10.8 → +49.9 |
+
+  Long games give memory more room than the 10 × 30 test (the gains are ten times
+  larger), but a 30 × 60 game swings by ±100 or more, so 32 games an arm can't
+  separate +30 from zero. The impact lessons alone did worse than no memory; added to
+  haiku-memory-2's memory they added nothing. haiku-memory-4's rise from the first
+  half to the second is one copy's (copy 4: −180.5 over its first 4 games, +215.2 over
+  its last 4); its other three copies were flat or fell. So D doesn't show learning
+  across games; step L, with 32 games a copy, is the test of that.
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
