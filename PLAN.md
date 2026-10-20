@@ -1120,7 +1120,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
 | C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
 | D | **Long games:** the four arms of the first Haiku test (§11.1) at 30 × 60 s, 4 copies × 8 games an arm (seeds 800–875), against code-planner-fish | ~$2–3 | ~2½–3 h at 8 games at once | **done** (2026-10-20, $2.36; §11.1) |
-| **L** | **Long learning curve:** haiku-memory-4 against no memory, 4 copies × 32 games an arm at 30 × 60 s; does the gain over no memory grow from block to block? (below) | ~$5 | ~5–6 h | after D |
+| **L** | **Long learning curve:** haiku-memory-4 alone, 8 copies × 16 games in a row at 30 × 60 s; does its margin against code-planner-fish rise with games played? (below) | ~$2.30 | ~2½–3 h | **running** (2026-10-20 15:18) |
 | 3 | Why long games flip | none | — | started (§7.12): schools, population, pirates |
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
 | 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
@@ -1152,28 +1152,27 @@ D gives each memory copy 8 games, too few for a curve at 30 × 60 s, where one g
 swings by hundreds of points. L asks the learning question directly: does
 haiku-memory-4 get better the more games it has played?
 
-- **Arms:** `haiku-memory-4` and the no-memory arm `haiku-memory-2-fa[]`, both advised
-  by code-planner-fish, both against code-planner-fish, on the same seeds and seats.
-  Without the paired baseline, "later games did better" can't be told from "later
-  seeds were easier".
-- **Size:** 4 copies × 32 games an arm (16 seeds × both seats a copy), 256 games.
-  Each copy starts with empty memory and keeps its own folder
-  (`UTOPIA_MEMORY_COPY=long-N`), so there are 4 independent curves. Fresh seeds:
-  copy N starts at 900 + 100·(N−1), stepping by 5.
-- **Measure:** the gain over no memory game by game, in blocks of 8 (games 1–8, 9–16,
-  17–24, 25–32), per copy and pooled. If memory helps, the gain should rise from block
-  to block; without memory there is nothing to learn. `tools/memory_arms.py --blocks 8`
-  reports them.
-- **What grows:** in haiku-memory-4, only haiku-memory-2's part (facts, rules, past
-  rounds). Its decision-impact lessons stay fixed (scope `decision-impact-v1`).
-- **Then, only if the gain climbs:** a second run that rebuilds the impact lessons
-  between blocks from every game so far (`tools/impact_report.py`, then
-  `tools/impact_to_agent_engine.py --scope decision-impact-vN`), so the whole memory
-  learns. The rebuild pools every player's games, so the copies would share what they
-  learn and stop being independent curves; that's why it comes second.
-- **Cost and time:** about $0.02 a game at 30 × 60 s (D's first games: $0.010–0.023),
-  so ~$5, and 6–12 minutes a game with 8 at once, so ~5–6 hours. Not before D
-  finishes: two experiments at once would mean 16 games again.
+- **One arm:** `haiku-memory-4`, advised by code-planner-fish, against
+  code-planner-fish (the best code-only agent). Each copy plays its 16 games one
+  after another on one memory, so game k has learned from games 1 to k−1.
+- **Size:** 8 copies × 16 games (8 seeds × both seats a copy), 128 games, all 8
+  copies at once. Each starts with empty memory in its own folder
+  (`UTOPIA_MEMORY_COPY=long-N`, `agent_memory/haiku-memory-4-copylong-N`). Copy N's
+  seeds start at 900 + 100·(N−1), stepping by 5, so no seed sits at the same game
+  number in two copies.
+- **Why 8 copies:** a 30 × 60 margin swings by about ±200 a game, and in D one copy
+  rose by 400 points from its seeds alone. One copy's curve can't be told from luck;
+  if most copies climb, that is learning. Pooled, a climb of about 100 points over
+  the 16 games should show.
+- **No paired baseline:** at 30 × 60 pairing with the no-memory arm didn't reduce
+  the spread (gains varied more than margins), so the measure is the margin against
+  code-planner-fish by game number: a trend line, blocks of 4 games, per copy and
+  pooled.
+- **What grows:** haiku-memory-2's part of the memory (facts, rules, past rounds).
+  The decision-impact lessons stay fixed (scope `decision-impact-v1`).
+- **Then, Sonnet:** the final memories, frozen (each game on a copy), on fresh
+  seeds: Haiku against Sonnet with the same memory, paired by seed and seat. Price
+  checked before launch.
 
 ### How each step tests memory
 
