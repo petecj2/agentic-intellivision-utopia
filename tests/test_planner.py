@@ -41,6 +41,13 @@ def test_buy_respects_gold_squares_and_the_one_boat_harbour():
     assert t.gold == 34 and t.housing == 1 and t.crops[0] == 2
 
 
+def test_buying_nothing_works_on_an_overfull_island():
+    # Rebels and expected crops can push free squares below zero (a crash in round 28 of a 30 x 60 game)
+    s = P.Sim(factories=10, schools=10, hospitals=5, housing=4, crops=(0.0,), rebels=2, gold=0)
+    assert s.free < 0 and P.buy(s, []) is not None
+    assert P.rollout(s, 3, depth=2) >= 0
+
+
 @pytest.mark.parametrize("rounds", [3, 6, 10])
 def test_planner_never_trails_greedy_in_simulation(rounds):
     def play(choose):

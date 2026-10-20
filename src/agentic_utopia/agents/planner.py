@@ -116,7 +116,8 @@ def buy(s: Sim, items) -> Sim | None:
         return None
     counts = {i: items.count(i) for i in set(items)}
     builds = sum(n for i, n in counts.items() if i != "fishing_boat")
-    if builds > s.free + 1e-9:
+    # Expected crops and rebels can leave fewer than no free squares: buying nothing still works.
+    if builds and builds > s.free + 1e-9:
         return None
     boats = counts.get("fishing_boat", 0)
     if boats and (boats > 1 or s.fishing_boats >= 1):
