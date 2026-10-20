@@ -52,3 +52,20 @@ memory:
       - semantic
       - episodic
       - procedural
+
+  # Decision-impact memory (PLAN.md section 11): what a decision or a run of decisions
+  # led to, computed by code from every logged game. Retrieved with exact filters on
+  # these tags (the situation), then ranked by text similarity. Declarations are
+  # create-only: the type and its tags can't be changed once the server has made them.
+  custom_memory_types:
+    - name: decision_impact
+      collection: decision_impact
+      tags:
+        - name: game_length     # rounds in the game: 10 or 30
+        - name: phase           # early | middle | late
+        - name: census_band     # under_1200 | 1200_1600 | over_1600
+        - name: schools_gap     # behind | level | ahead (against the planner's count)
+        - name: kind            # decision | pattern
+        - name: choice          # what was done, e.g. housing, school, skip_schools
+        - name: source          # planner | llm | other: whose games it came from
+

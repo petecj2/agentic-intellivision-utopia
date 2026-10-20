@@ -17,3 +17,24 @@ The oe port changes on every `dev up`. Keys come from `agentengine-memory/.env`
 (gitignored): `VOYAGE_API_KEY` for embeddings, and `LLM_API_KEY` (the Anthropic key)
 for background extraction, which is billed to that key. `UTOPIA_AE_USER` picks the
 memory scope; a new value starts empty. `agentengine dev clean` deletes everything.
+
+## Custom memory type: decision_impact
+
+`project-config.yaml` declares a custom type, `decision_impact`, for the
+decision-impact memory (PLAN.md §11): records of what a decision or a run of decisions
+led to, tagged by situation (`game_length`, `phase`, `census_band`, `schools_gap`,
+`kind`, `choice`, `source`). Retrieval filters exactly on tags, then ranks by text
+similarity, so it finds records for the same situation, not the same wording.
+
+- **Declarations are create-only.** A type and its tags can't be changed once the
+  server has made them.
+- **Picking up a config change:** `agentengine dev up` alone keeps the running
+  containers; `agentengine dev stop`, then `agentengine dev up --headless`, recreates
+  them with the new config. Data stays in the MongoDB volume (`dev clean` deletes it).
+- **Local workaround (SDK 0.11.9):** `Memory.save` / `Memory.retrieve` don't send a
+  `user_id` for custom types, and locally nothing adds one (the cloud gateway does),
+  so the server rejects them. Post to `/api/v1/memory/types/decision_impact` (and
+  `.../retrieve`) through the SDK's own transport with `user_id` in the body.
+  Checked 2026-10-20: saved, embedded, and retrieved with tag filters (a 30-round
+  middle-game filter returned only that record; a 10-round filter only the other).
+

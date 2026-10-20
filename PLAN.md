@@ -1114,6 +1114,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | **S0** | **Memory switches:** each kind of haiku-memory-2's memory (`conversation`, `facts`, `rules`, `rounds`) on or off by spec, on any model; copies learn side by side; Ollama answering 4 requests at once | none | — | **done**, §11.1 |
 | **S1** | **Local pilot:** arm 0 (no memory) against arm 5 (all four kinds) on qwen3.6:35b-a3b, ~8 games each. Does it depart from the advice at all, and do the arms differ? | none | ~1–2 h | **next** |
 | **S2** | **Local screen of memory types**, if S1 shows departures: arms 0, 1, 3, 5 (below), 2 copies × 16 games each, against code-planner-fish | none | ~one night | after S1 |
+| **I** | **Decision-impact memory:** link decisions to what followed (measured) and to what they were worth (simulated), from every logged game; store in Agent Engine as `decision_impact`, retrieved by situation tags; then a fifth memory switch, `impact` | none to build; ~$0.30 an arm to test on Haiku | — | **extracted and stored-tested** (§11.1); next: the records as memory, and the switch |
 | **A2** | **Learning from not knowing:** code-planner-fish-memory starts expecting no gold from fishing; 4 copies × 16 games against code-planner-fish. With memory it should discover fishing; without memory it never would | none | ~30 min | **next** |
 | **B** | **Haiku:** the winning memory types from S2 against no memory (4 copies × 16 games an arm), against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.30 an arm | ~1 h | after S2, needs approval |
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
@@ -1231,6 +1232,36 @@ Done, with tests (173 pass), no API spend:
   means no reflection call. Each spec has its own folder, `UTOPIA_MEMORY_COPY=N` makes
   copies (`agents/specs.py`). Ollama now answers 4 requests at once
   (`OLLAMA_NUM_PARALLEL=4`, through launchctl, until the Mac restarts).
+
+- **Decision-impact memory, step 1: extracted** (`src/agentic_utopia/impact.py`,
+  `tools/impact_report.py`, report in `agent_memory/decision-impact/report.md`). From
+  every logged game, every player: 292 games (identical code-vs-code repeats dropped),
+  7,240 island-rounds (planner 5,090, LLM 2,040, other 110), 1,892 windows. For each
+  island-round: the situation (tagged as the Agent Engine type is), what it bought,
+  fishing and its gold, then **what followed** (score gap next round, over 5 rounds, to
+  the end) and **what each purchase was worth** in the simulator (the round with and
+  without it, the planner playing the rest in both; replaying the logged purchases
+  gets round scores exact 53% of the time and within 5 points 84%). Runs of decisions
+  over 10-round windows (5 in 10-round games). Takes about 7 minutes on 16 cores.
+  What it shows:
+  - **10-round games:** a house is worth +15 to +18 points by the end; an early boat
+    +29 (planner) to +37 (LLM). One *more* school or factory than it bought costs 23 to
+    57 points by the end, while looking +1 to +3 the next round: nearly every one of
+    those flips sign.
+  - **30-round games:** single purchases are worth a few points (+4 to +15), as the
+    horizon check predicted, except boats (+38 planner, +63 LLM, early). Where the LLMs
+    saved in the middle game, one more factory, school or boat would have been worth
+    +7, +5 and +13.
+  - **Runs (measured, 30-round, small samples):** 3+ schools in the first 10 rounds
+    +46 to the end against +4 for 1-2; buying 2+ boats in a window −93 (early) and −117
+    (middle) to the end.
+  - **Limits:** only 36 thirty-round games; the planner playing the rest makes the
+    planner's choices look right; measured outcomes include how well the game was
+    already going.
+- **Decision-impact memory, step 3: Agent Engine works.** The local stack now declares
+  a custom type `decision_impact` with the same tags, stores and embeds records, and
+  retrieves with exact tag filters (agentengine-memory/README.md, with the one
+  workaround: `user_id` in the request body).
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
