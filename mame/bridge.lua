@@ -248,6 +248,9 @@ local function send(tbl)
   pcall(function() sock:write(encode(tbl) .. "\n") end)
 end
 
+-- A gap this long between two passes of the wait loop is a suspension (see await_action).
+local SUSPEND_GAP_S = 5
+
 -- Spins of a non-yielding wait between full garbage collections (see await_action).
 local GC_EVERY_SPINS = 100000
 
@@ -426,6 +429,7 @@ local function await_action()
   -- os.time(), not os.clock(): see agentic-pac-man (CPU time runs ahead of wall
   -- clock in a tight spin).
   local started = os.time()
+  local last = started
   local paused = false
   local spins = 0
   while not stopped do
@@ -435,7 +439,13 @@ local function await_action()
       if not ok then stopped = true; break end
       if not keep_waiting then break end
     else
-      local waited = os.time() - started
+      -- The loop comes round at least every frame, so a longer gap means the
+      -- machine slept or MAME was frozen. That time isn't Python being slow, and
+      -- counting it would end the game on wake, so leave it out of the wait.
+      local now = os.time()
+      if now - last > SUSPEND_GAP_S then started = started + (now - last) end
+      last = now
+      local waited = now - started
       if waited > WAIT_TIMEOUT_S then
         log("error", string.format("no action from Python within %.0fs; shutting down", WAIT_TIMEOUT_S))
         stopped = true
