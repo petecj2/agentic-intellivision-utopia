@@ -248,6 +248,9 @@ local function send(tbl)
   pcall(function() sock:write(encode(tbl) .. "\n") end)
 end
 
+-- Spins of a non-yielding wait between full garbage collections (see await_action).
+local GC_EVERY_SPINS = 100000
+
 local function log(level, msg)
   send({ type = "log", level = level, msg = msg })
 end
@@ -424,6 +427,7 @@ local function await_action()
   -- clock in a tight spin).
   local started = os.time()
   local paused = false
+  local spins = 0
   while not stopped do
     local line = try_read_line()
     if line then
@@ -446,8 +450,15 @@ local function await_action()
       elseif MECHANISM == "pause" and waited > PAUSE_AFTER_S then
         if not paused then pause_emu(); paused = true end
         next_update()
+      else
+        -- block: tight loop, no yield, emulation frozen. It spins millions of times
+        -- a second, and the garbage from each empty read outruns Lua's incremental
+        -- collector (about 85 MB a second of MAME's memory): long lockstep waits in
+        -- 16 games at once grew the MAMEs to 508 GB and panicked the machine. So
+        -- collect as we go; the heap then stays under 30 MB.
+        spins = spins + 1
+        if spins % GC_EVERY_SPINS == 0 then collectgarbage("collect") end
       end
-      -- block: tight loop, no yield, emulation frozen.
     end
   end
   if paused then unpause_emu() end
