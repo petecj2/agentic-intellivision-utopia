@@ -149,6 +149,24 @@ def build(folder: Path = FOLDER) -> list[dict]:
 TYPE = "decision_impact"
 
 
+#: The situations to look in, nearest first: exactly this one, then without the census
+#: band (schools against the opponent matter more for what a purchase is worth), then
+#: without schools, then only the game length and phase.
+FALLBACKS = (("game_length", "phase", "census_band", "schools_gap"), ("game_length", "phase", "schools_gap"),
+             ("game_length", "phase", "census_band"), ("game_length", "phase"))
+
+
+def _one_per_choice(lessons: list[dict], exact: bool) -> list[dict]:
+    """The best-ranked lesson for each choice, marked with whether it is for exactly this situation."""
+    seen, out = set(), []
+    for x in lessons:
+        if x["tags"]["choice"] in seen:
+            continue
+        seen.add(x["tags"]["choice"])
+        out.append({**x, "exact": exact})
+    return out
+
+
 class ImpactStore:
     """The lessons in Agent Engine (local stack). Saves and retrieves through the SDK's
     transport with ``user_id`` in the body: the SDK's ``save``/``retrieve`` leave it out
@@ -177,14 +195,67 @@ class ImpactStore:
         return [r for r in got["results"] if r.get("user_id") == self.scope][:top_k]
 
     def for_situation(self, tags: dict, query: str, top_k: int = 4) -> list[dict]:
-        """Lessons for a situation: decisions for exactly this situation, then patterns for
-        this game length and phase. Falls back to fewer tags when a cell has none."""
-        out = []
-        exact = {k: tags[k] for k in ("game_length", "phase", "census_band", "schools_gap")}
-        for filt in (exact, {k: exact[k] for k in ("game_length", "phase", "census_band")},
-                     {k: exact[k] for k in ("game_length", "phase")}):
-            out = self.retrieve(query, {**filt, "kind": "decision"}, top_k)
-            if out:
+        """Lessons for a situation: decisions for exactly this situation (or the nearest one
+        that has lessons, marked), then patterns for this game length and phase."""
+        found, exact = [], True
+        for keys in FALLBACKS:
+            found = self.retrieve(query, {**{k: tags[k] for k in keys}, "kind": "decision"}, top_k * 3)
+            if found:
+                exact = keys == FALLBACKS[0]
                 break
-        out += self.retrieve(query, {"game_length": tags["game_length"], "phase": tags["phase"], "kind": "pattern"}, 2)
-        return out
+        found = _one_per_choice(found, exact)[:top_k]
+        return found + self.retrieve(query, {"game_length": tags["game_length"], "phase": tags["phase"],
+                                             "kind": "pattern"}, 2)
+
+
+# -- what an agent sees ---------------------------------------------------------------------
+
+def situation_tags(game_length: int, rnd: int, census: float, my_schools: int, their_schools: int) -> dict:
+    """The decision_impact tags for a round's situation. Lessons exist for 10- and 30-round
+    games, so other lengths use the nearer one; the phase is the round's share of the game."""
+    from .impact import census_band, phase_of, schools_gap
+
+    return {"game_length": 10 if game_length <= 20 else 30, "phase": phase_of(rnd, game_length),
+            "census_band": census_band(census), "schools_gap": schools_gap(my_schools, their_schools)}
+
+
+class FileLessons:
+    """The lessons from lessons.jsonl, chosen by the same exact filters as the Agent Engine
+    store, then ranked by code: lessons about the purchases in question first."""
+
+    def __init__(self, path: Path = FOLDER / "lessons.jsonl") -> None:
+        self.lessons = [json.loads(x) for x in path.read_text().splitlines() if x.strip()] if path.exists() else []
+
+    def _match(self, tags: dict, kind: str) -> list[dict]:
+        return [x for x in self.lessons if x["tags"]["kind"] == kind
+                and all(x["tags"].get(k) == v for k, v in tags.items())]
+
+    def for_situation(self, tags: dict, query: str, top_k: int = 4) -> list[dict]:
+        found, exact = [], True
+        for keys in FALLBACKS:
+            found = self._match({k: tags[k] for k in keys}, "decision")
+            if found:
+                exact = keys == FALLBACKS[0]
+                break
+        q = query.lower()
+        found.sort(key=lambda x: (x["tags"]["choice"].replace("_", " ") in q or x["tags"]["choice"] in q,
+                                  x["stats"].get("made", {}).get("n", 0) + x["stats"].get("more", {}).get("n", 0)),
+                   reverse=True)
+        found = _one_per_choice(found, exact)
+        patterns = self._match({"game_length": tags["game_length"], "phase": tags["phase"]}, "pattern")
+        patterns.sort(key=lambda x: max(v["end"] for v in x["stats"].values()) - min(v["end"] for v in x["stats"].values()),
+                      reverse=True)
+        return found[:top_k] + patterns[:2]
+
+
+def impact_source(backend: str | None = None):
+    """Where the impact switch reads lessons: Agent Engine ("agentengine") or the file ("file",
+    the default). UTOPIA_IMPACT_BACKEND picks it; AGENTIC_MEMORY_BASE_URL and
+    UTOPIA_IMPACT_SCOPE locate the Agent Engine store."""
+    import os
+
+    backend = backend or os.environ.get("UTOPIA_IMPACT_BACKEND", "file")
+    if backend == "agentengine":
+        return ImpactStore(os.environ.get("AGENTIC_MEMORY_BASE_URL", "http://localhost:55035"),
+                           os.environ.get("UTOPIA_IMPACT_SCOPE", "decision-impact-v1"))
+    return FileLessons()

@@ -126,6 +126,8 @@ class HaikuMemory(HaikuStrategist):
         message += self._round_context(obs)
         note = {"round": obs.round, "suggestion": list(suggestion), "predicted_total": obs.me.total_score + predicted,
                 "playbook_version": self.playbook_version}
+        if getattr(self, "_impact_note", None) is not None:  # which impact lessons it saw (haiku-memory-2's switch)
+            note["impact"], self._impact_note = self._impact_note, None
         self.round_log[obs.round] = {"round": obs.round, "gold_start": obs.me.gold, "holdings_start": self._holdings(obs),
                                      "spent": 0, "bought": [], "suggestion": list(suggestion),
                                      **self._round_features(obs)}

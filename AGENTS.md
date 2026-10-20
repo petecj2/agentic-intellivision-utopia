@@ -21,7 +21,11 @@ an LLM adds anything beyond fishing; and four LLM strategists built on Claude Ha
 **haiku-memory**, which also remembers within a game and keeps a playbook of lessons
 across games; **haiku-memory-2**, which splits that memory into measured facts,
 its own rules and similar past rounds; and **haiku-memory-3**, the same design with
-its memory in MongoDB Atlas Agent Engine. Any of them, or an agent written in another language, can also play from
+its memory in MongoDB Atlas Agent Engine. Then, for the memory experiment (PLAN.md §11):
+**haiku-memory-4**, haiku-memory-2's memory plus what decisions led to (the
+decision-impact memory, from Agent Engine); the `-fa` variants of haiku and
+haiku-memory-2, advised by code-planner-fish; and **code-planner-fish-memory**, memory
+with no model. Any of them, or an agent written in another language, can also play from
 another process (section 6).
 
 ---
@@ -505,7 +509,8 @@ flowchart TD
 - **Each kind of memory can be switched off**, to find out which one helps (PLAN.md
   §11): `conversation` (the whole game as one conversation; off, it gets a summary
   of its last 4 rounds, like plain haiku), `facts`, `rules` (off, there is no
-  reflection call) and `rounds` (similar past rounds). Name the ones it keeps:
+  reflection call), `rounds` (similar past rounds) and `impact` (decision-impact
+  lessons, below; off by default here, on in haiku-memory-4). Name the ones it keeps:
   `haiku-memory-2-fa[facts,rules]`, or `haiku-memory-2-fa[]` for none. What is
   switched off is still recorded, never shown. Each spec gets its own memory folder
   (`agent_memory/<spec>`), and `UTOPIA_MEMORY_COPY=N` adds `-copyN` so copies of one
@@ -558,6 +563,54 @@ flowchart TD
   30 x 60 game, roughly 70 times the agent. PLAN.md §7.11 has the details.
 
 ---
+
+### haiku-memory-4
+
+**haiku-memory-2's memory plus what decisions like the one in front of it led to:
+decision-impact lessons from every logged game, retrieved from Agent Engine by the
+round's situation.**
+
+```mermaid
+flowchart TD
+    A[Round starts] --> B["code-planner-fish's suggestion"]
+    B --> C["haiku-memory-2's memory: the game so far,<br/>facts, its rules, the 3 most similar past rounds"]
+    C --> D["The round's situation as tags: game length,<br/>phase, census band, schools against the opponent"]
+    D --> E["Agent Engine decision_impact: exact filters on those tags,<br/>ranked by similarity to the round's question"]
+    E --> F{"Lessons for exactly<br/>this situation?"}
+    F -- yes --> G["Up to 4 decision lessons, one per purchase,<br/>plus 2 lessons about runs of decisions"]
+    F -- no --> H["The nearest situation that has some,<br/>keeping schools before census, marked as nearest"]
+    H --> G
+    G --> I["Haiku plans the round with all of it"]
+```
+
+- **Why:** the line so far stored what was done and how that round or game ended.
+  haiku-memory-3 put memory in Agent Engine but retrieved by vector search over text,
+  which matched wording, not situations. This one adds the consequences of decisions
+  and retrieves them by the situation's tags, and keeps haiku-memory-2's memory as it
+  is, so any gain is the impact memory's.
+- **What it sees each round**, in a block headed "WHAT DECISIONS LIKE THIS ONE LED
+  TO": up to 4 lessons about single purchases for its situation (what each was worth
+  by the next round, 5 rounds and the end, simulated; and what followed, measured; with
+  case counts), and 2 about runs of decisions in that phase of the game. About 600
+  tokens a round.
+- **The lessons don't change during play.** They were built once from the archive
+  (121 lessons, scope `decision-impact-v1`); rebuilding them after more games is
+  `tools/impact_report.py`, then `tools/impact_to_agent_engine.py --scope decision-impact-v2`.
+- **Advised by code-planner-fish** and keeps its own memory folder
+  (`agent_memory/haiku-memory-4/`), like the other `-fa` agents.
+- **If Agent Engine is down** the round goes ahead without the lessons, and its notes
+  say so. `UTOPIA_IMPACT_BACKEND=file` reads the same lessons from `lessons.jsonl`
+  instead; the two choose the same situation's lessons, but rank them differently
+  (Agent Engine by similarity to the question, the file by the purchases the planner
+  suggests).
+- **Switches still work:** `haiku-memory-4[impact]` is the impact memory alone,
+  `haiku-memory-4[conversation,impact]` with the game so far, and so on.
+- **Cost:** as haiku-memory-2 plus about 600 input tokens a round; retrieval is
+  local.
+- **Weakness:** its lessons are only as good as the extraction (the planner plays the
+  rest of every simulated game, measured outcomes carry how well games were going,
+  and the long-game lessons rest on 36 games), and they stay fixed while it plays.
+  Not yet played.
 
 ### Decision-impact memory (`decision_impact`)
 
@@ -632,8 +685,9 @@ both and says which is which.
   `retrieve` don't send a `user_id` for custom types, so the store posts through the
   SDK's transport with it in the body; and local retrieval isn't scoped by user, so
   the store keeps only its own scope's records (`decision-impact-v1`).
-- **Not an agent yet:** the next step is a memory switch, `impact`, that puts the
-  lessons for the current situation into each round's message.
+- **How agents use it:** the `impact` memory switch puts the lessons for the round's
+  situation into each round's message (haiku-memory-2 agents, by spec), and
+  **haiku-memory-4** plays with it on by default, from Agent Engine.
 - **Weakness:** the simulator has the planner play the rest, so the planner's own
   choices tend to look right; measured outcomes also carry how well each game was
   already going; and there are only 36 thirty-round games, so the long-game lessons
@@ -641,17 +695,17 @@ both and says which is which.
 
 ## 4. Side by side
 
-| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | code-planner-fish | haiku | haiku-memory | haiku-memory-2 | haiku-memory-3 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | the code-planner's simulation, with fishing gold | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far | as haiku, plus measured facts, its own rules and similar past rounds | as haiku-memory-2, with what Agent Engine retrieves |
-| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | a planned set at each round start | its planned set, once it has thought | as haiku | as haiku | as haiku |
-| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
-| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds | yes, and similar rounds from earlier games | yes, and retrieved past rounds |
-| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | yes, when a later buy is worth more | when it chooses to | when it chooses to | when it chooses to | when it chooses to |
-| **Fishes** | no | no | no | yes | no | no | yes, every round after buying | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to |
-| **Uses rebels or PT boats** | no | by chance | no | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
-| **Looks at the opponent** | no | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island |
-| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | pirates: a lost boat wipes out its edge | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists | a rule can still misread the fact it cites | retrieval matches wording, not numbers |
+| | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | code-planner-fish | haiku | haiku-memory | haiku-memory-2 | haiku-memory-3 | haiku-memory-4 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Decides by** | nothing | dice | a fixed list | a state machine around one boat | the economy model, one round ahead | a simulation of the rest of the game | the code-planner's simulation, with fishing gold | Claude Haiku 5.5 once a round, advised by the code-planner | as haiku, plus its playbook and the game so far | as haiku, plus measured facts, its own rules and similar past rounds | as haiku-memory-2, with what Agent Engine retrieves | as haiku-memory-2, plus decision-impact lessons for its situation from Agent Engine |
+| **When it buys** | never | ~every 2 s, if any gold | as soon as the next item is affordable | between catches | whenever something raises this round's score | a planned set at each round start | a planned set at each round start | its planned set, once it has thought | as haiku | as haiku | as haiku | as haiku |
+| **Where it builds** | — | a random free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square | nearest free square |
+| **Looks at the score** | no | no | no | no | yes | yes, to the end of the game | yes, to the end of the game | yes, with the code-planner's forecast | yes, and its own past rounds | yes, and similar rounds from earlier games | yes, and retrieved past rounds | yes, similar past rounds, and what decisions like this one led to |
+| **Saves gold on purpose** | — | no | yes (waits for the next item) | yes (waits for the next item) | no (saves only when nothing helps) | yes, when a later buy is worth more | yes, when a later buy is worth more | when it chooses to | when it chooses to | when it chooses to | when it chooses to | when it chooses to |
+| **Fishes** | no | no | no | yes | no | no | yes, every round after buying | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to | yes, when it chooses to |
+| **Uses rebels or PT boats** | no | by chance | no | no | no | no | no | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet | rebels when it chooses; no PT boats yet |
+| **Looks at the opponent** | no | no | no | no | no | no | no | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island | yes: their gold, scores and island |
+| **Main weakness** | everything | random, and can block its own harbour | slow, rigid | grows its population | short-sighted | only as good as its simulator | pirates: a lost boat wipes out its edge | inherits the code-planner's economy; thinking costs game time | learns from little evidence; a wrong lesson persists | a rule can still misread the fact it cites | retrieval matches wording, not numbers | its lessons are fixed, and the long-game ones rest on 36 games |
 
 ---
 

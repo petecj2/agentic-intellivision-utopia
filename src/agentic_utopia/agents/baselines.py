@@ -202,6 +202,7 @@ def _register_more() -> None:
     from .haiku_memory import HaikuMemory
     from .haiku_memory2 import HaikuMemory2, HaikuMemory2FishAdvisor
     from .haiku_memory3 import HaikuMemory3, HaikuMemory3a
+    from .haiku_memory4 import HaikuMemory4
     from .planner import FishingPlanner, Planner
     from .planner_memory import FishingPlannerMemory
 
@@ -215,6 +216,7 @@ def _register_more() -> None:
     REGISTRY[HaikuMemory3a.name] = HaikuMemory3a
     REGISTRY[HaikuFishAdvisor.name] = HaikuFishAdvisor
     REGISTRY[HaikuMemory2FishAdvisor.name] = HaikuMemory2FishAdvisor
+    REGISTRY[HaikuMemory4.name] = HaikuMemory4
 
 
 _register_more()

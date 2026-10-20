@@ -224,8 +224,10 @@ def describe_round(r: dict) -> str:
 #:     its last 4 rounds, as plain haiku gets);
 #: "facts": the facts measured by code from earlier games;
 #: "rules": its own rules, rewritten after each game (off: no reflection call);
-#: "rounds": the 3 most similar rounds from earlier games, each round.
-SWITCHES = ("conversation", "facts", "rules", "rounds")
+#: "rounds": the 3 most similar rounds from earlier games, each round;
+#: "impact": decision-impact lessons for the round's situation, from every logged game
+#:     (impact_memory.py): what purchases and runs of purchases like these led to.
+SWITCHES = ("conversation", "facts", "rules", "rounds", "impact")
 
 
 def parse_switches(text: str) -> frozenset[str]:
@@ -243,9 +245,12 @@ class HaikuMemory2(HaikuMemory):
     switched off (``switches``) to find out which of them helps."""
 
     name = "haiku-memory-2"
-    #: The kinds of memory it plays with; every one by default. Whatever is switched off
-    #: is still recorded (rounds, facts, the ledger) but never shown to the model.
-    switches: frozenset[str] = frozenset(SWITCHES)
+    #: The kinds of memory it plays with: all but "impact" by default (haiku-memory-2 as
+    #: it was; haiku-memory-4 adds it). Whatever is switched off is still recorded
+    #: (rounds, facts, the ledger) but never shown to the model.
+    switches: frozenset[str] = frozenset(SWITCHES) - {"impact"}
+    #: Where "impact" reads lessons: None for UTOPIA_IMPACT_BACKEND (default "file").
+    IMPACT_BACKEND: str | None = None
 
     def __init__(self, client=None, memory_dir: Path | None = None, switches=None) -> None:
         super().__init__(client, memory_dir or MEMORY_DIR)
@@ -318,6 +323,41 @@ class HaikuMemory2(HaikuMemory):
                 "opp_houses": count(other, "housing")}
 
     def _round_context(self, obs: Observation) -> str:
+        return self._similar_rounds_context(obs) + self._impact_context(obs)
+
+    def _impact_context(self, obs: Observation) -> str:
+        """Decision-impact lessons for this round's situation (the "impact" switch)."""
+        if "impact" not in self.switches:
+            return ""
+        from ..impact_memory import impact_source, situation_tags
+
+        st, me = obs.state, obs.side
+        other = "R" if me == "L" else "L"
+        schools = lambda side: sum(1 for sq in st.islands[side] if sq.contents == "school")  # noqa: E731
+        tags = situation_tags(obs.rounds_total, obs.round, obs.me.census, schools(me), schools(other))
+        advice = self.advice if self.advice and self.advice["round"] == obs.round else {}
+        houses = sum(1 for sq in st.islands[me] if sq.contents == "housing")
+        query = (f"round {obs.round} of {obs.rounds_total}, {obs.me.gold} gold, census {obs.me.census:,}, {houses} houses, "
+                 f"{schools(me)} schools against the opponent's {schools(other)}; the planner suggests "
+                 f"{', '.join(advice.get('suggestion', [])) or 'saving'}: what did choices like these lead to?")
+        try:
+            if getattr(self, "_impact", None) is None:
+                self._impact = impact_source(self.IMPACT_BACKEND)
+            lessons = self._impact.for_situation(tags, query)
+        except Exception as exc:  # the round goes ahead without them, and says so
+            self._impact_note = f"impact lessons unavailable: {type(exc).__name__}: {exc}"
+            return ""
+        self._impact_note = [f"{x['tags']['kind']}:{x['tags']['choice']}" for x in lessons]
+        if not lessons:
+            return ""
+        nearest = any(x.get("exact") is False for x in lessons)
+        return ("\n\nWHAT DECISIONS LIKE THIS ONE LED TO (from every logged game, computed by code: 'worth' is "
+                "simulated with good play afterwards; 'measured' is what actually followed, which also reflects how "
+                "well those games were already going)"
+                + (". No lessons for exactly your situation: these are for the nearest one, and each says which"
+                   if nearest else "") + ":\n" + "\n".join(f"- {x['content']}" for x in lessons))
+
+    def _similar_rounds_context(self, obs: Observation) -> str:
         if not self.past_rounds or "rounds" not in self.switches:
             return ""
         now = {"round": obs.round, "gold_start": obs.me.gold, **self._round_features(obs)}

@@ -161,3 +161,72 @@ def test_specs_name_switches_models_and_copies(monkeypatch):
         build("haiku-memory-2-fa[sonar]")
     with pytest.raises(ValueError):
         build("haiku-fa[facts]")
+
+
+# -- the impact switch and haiku-memory-4 ---------------------------------------------------
+
+def lessons_file(tmp_path):
+    import json as _json
+    path = tmp_path / "lessons.jsonl"
+    rows = [{"tags": {"game_length": 10, "phase": "middle", "census_band": "under_1200", "schools_gap": "level",
+                      "kind": "decision", "choice": "school", "source": "all"},
+             "content": "10-round game, middle rounds: one more school cost -40 by the end.",
+             "stats": {"more": {"n": 50, "end": -40}}},
+            {"tags": {"game_length": 30, "phase": "middle", "census_band": "under_1200", "schools_gap": "level",
+                      "kind": "decision", "choice": "school", "source": "all"},
+             "content": "30-round lesson that must not be shown in a 10-round game.", "stats": {"made": {"n": 50}}},
+            {"tags": {"game_length": 10, "phase": "middle", "census_band": "any", "schools_gap": "any",
+                      "kind": "pattern", "choice": "housing", "source": "all"},
+             "content": "10-round game, middle rounds, runs: 2 or more houses +16 to the end.",
+             "stats": {"0": {"end": -7}, "2 or more": {"end": 16}}}]
+    path.write_text("".join(_json.dumps(r) + "\n" for r in rows))
+    return path
+
+
+def test_impact_switch_shows_the_lessons_for_this_situation(tmp_path):
+    from agentic_utopia.impact_memory import FileLessons
+
+    c = RulesClient()
+    a = switched(c, tmp_path / "mem", ["impact"])
+    a._impact = FileLessons(lessons_file(tmp_path))
+    a.act(obs(2, score=40, opp=35))  # round 2 of 3: a short game's middle
+    message = c.requests[-1]["messages"][-1]["content"]
+    assert "WHAT DECISIONS LIKE THIS ONE LED TO" in message
+    assert "one more school cost -40" in message and "2 or more houses +16" in message
+    assert "must not be shown" not in message
+    assert a.notes[-1]["impact"] == ["decision:school", "pattern:housing"]
+
+
+def test_impact_switch_off_or_unavailable_shows_nothing(tmp_path):
+    c = RulesClient()
+    a = switched(c, tmp_path / "mem", ["facts"])
+    a.act(obs(2, score=40, opp=35))
+    assert "WHAT DECISIONS LIKE THIS ONE LED TO" not in c.requests[-1]["messages"][-1]["content"]
+
+    class Down:
+        def for_situation(self, tags, query):
+            raise ConnectionError("agent engine down")
+
+    b = switched(c, tmp_path / "mem2", ["impact"])
+    b._impact = Down()
+    b.act(obs(2, score=40, opp=35))
+    assert "WHAT DECISIONS LIKE THIS ONE LED TO" not in c.requests[-1]["messages"][-1]["content"]
+    assert "agent engine down" in b.notes[-1]["impact"]  # the round goes ahead, and says so
+
+
+def test_haiku_memory_4_is_memory_2_plus_impact_from_agent_engine(tmp_path):
+    from agentic_utopia.agents.haiku_memory2 import SWITCHES, HaikuMemory2
+    from agentic_utopia.agents.haiku_memory4 import HaikuMemory4
+
+    a = HaikuMemory4(client=RulesClient(), memory_dir=tmp_path)
+    assert a.switches == set(SWITCHES) and "impact" in a.switches and a.FISH_ADVISOR
+    assert a.IMPACT_BACKEND == "agentengine" and a.memory_dir == tmp_path
+    assert "impact" not in HaikuMemory2.switches  # haiku-memory-2 stays as it was
+
+
+def test_situation_tags_use_the_nearer_game_length():
+    from agentic_utopia.impact_memory import situation_tags
+
+    assert situation_tags(12, 1, 1000, 1, 2) == {"game_length": 10, "phase": "early", "census_band": "under_1200",
+                                                 "schools_gap": "behind"}
+    assert situation_tags(30, 25, 1700, 5, 5)["phase"] == "late" and situation_tags(25, 1, 1, 0, 0)["game_length"] == 30

@@ -32,7 +32,7 @@ def make(cls):
 
 
 def test_registry_has_every_agent():
-    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "code-planner", "code-planner-fish", "code-planner-fish-memory", "haiku", "haiku-memory", "haiku-memory-2", "haiku-memory-3", "haiku-memory-3a", "haiku-fa", "haiku-memory-2-fa"}
+    assert set(REGISTRY) == {"idle", "random-buyer", "fixed-build-order", "fisher", "greedy", "code-planner", "code-planner-fish", "code-planner-fish-memory", "haiku", "haiku-memory", "haiku-memory-2", "haiku-memory-3", "haiku-memory-3a", "haiku-fa", "haiku-memory-2-fa", "haiku-memory-4"}
 
 
 def test_idle_never_acts():

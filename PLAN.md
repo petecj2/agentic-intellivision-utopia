@@ -1114,7 +1114,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | **S0** | **Memory switches:** each kind of haiku-memory-2's memory (`conversation`, `facts`, `rules`, `rounds`) on or off by spec, on any model; copies learn side by side; Ollama answering 4 requests at once | none | — | **done**, §11.1 |
 | **S1** | **Local pilot:** arm 0 (no memory) against arm 5 (all four kinds) on qwen3.6:35b-a3b, ~8 games each. Does it depart from the advice at all, and do the arms differ? | none | ~1–2 h | **next** |
 | **S2** | **Local screen of memory types**, if S1 shows departures: arms 0, 1, 3, 5 (below), 2 copies × 16 games each, against code-planner-fish | none | ~one night | after S1 |
-| **I** | **Decision-impact memory:** link decisions to what followed (measured) and to what they were worth (simulated), from every logged game; store in Agent Engine as `decision_impact`, retrieved by situation tags; then a fifth memory switch, `impact` | none to build; ~$0.30 an arm to test on Haiku | — | **lessons built and loaded into Agent Engine** (§11.1); next: the `impact` switch |
+| **I** | **Decision-impact memory:** link decisions to what followed (measured) and to what they were worth (simulated), from every logged game; store in Agent Engine as `decision_impact`, retrieved by situation tags; then a fifth memory switch, `impact` | none to build; ~$0.30 an arm to test on Haiku | — | **built:** lessons in Agent Engine, the `impact` switch, and **haiku-memory-4** (§11.1); not yet played |
 | **A2** | **Learning from not knowing:** code-planner-fish-memory starts expecting no gold from fishing; 4 copies × 16 games against code-planner-fish. With memory it should discover fishing; without memory it never would | none | ~30 min | **next** |
 | **B** | **Haiku:** the winning memory types from S2 against no memory (4 copies × 16 games an arm), against code-planner-fish, 10 × 30 s, paired by seed and seat | ~$0.30 an arm | ~1 h | after S2, needs approval |
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
@@ -1267,6 +1267,15 @@ Done, with tests (173 pass), no API spend:
   retrieval isn't scoped by user (an empty scope saw every record), so the store keeps
   only its own scope's records, and two test records were deleted from the local
   MongoDB.
+- **The `impact` switch and haiku-memory-4.** `impact` is a fifth memory switch for
+  the haiku-memory-2 agents: each round, the lessons for its situation (game length,
+  phase, census band, schools against the opponent): up to 4 about single purchases,
+  one per purchase, and 2 about runs. If there are none for exactly that situation it
+  takes the nearest that has some (dropping the census band before the schools
+  comparison) and says so. **haiku-memory-4** is haiku-memory-2's full memory plus
+  `impact`, advised by code-planner-fish, reading from Agent Engine (or the lessons
+  file with `UTOPIA_IMPACT_BACKEND=file`). Checked with a stand-in model on three
+  situations: both sources return that situation's lessons. Not yet played.
 - **Decision-impact memory, step 3: Agent Engine works.** The local stack now declares
   a custom type `decision_impact` with the same tags, stores and embeds records, and
   retrieves with exact tag filters (agentengine-memory/README.md, with the one
