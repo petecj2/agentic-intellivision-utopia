@@ -1120,7 +1120,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | C1 | **Local model:** the same pair on qwen3.6:35b-a3b, 32 games an arm | none | ~8 h, overnight | ready |
 | C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
 | D | **Long games:** the four arms of the first Haiku test (§11.1) at 30 × 60 s, 4 copies × 8 games an arm (seeds 800–875), against code-planner-fish | ~$2–3 | ~2½–3 h at 8 games at once | **done** (2026-10-20, $2.36; §11.1) |
-| **L** | **Long learning curve:** haiku-memory-4 alone, 8 copies × 16 games in a row at 30 × 60 s; does its margin against code-planner-fish rise with games played? (below) | ~$2.30 | ~2½–3 h | **running** (2026-10-20 15:18) |
+| **L** | **Long learning curve:** haiku-memory-4 alone, 8 copies × 16 games in a row at 30 × 60 s; does its margin against code-planner-fish rise with games played? (below) | ~$2.30 | ~2½–3 h | **done** (2026-10-20, $3.10; §11.1) |
 | 3 | Why long games flip | none | — | started (§7.12): schools, population, pirates |
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
 | 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
@@ -1363,6 +1363,36 @@ Done, with tests (173 pass), no API spend:
   copy's seeds rose in the other two memory arms too (−62.0 → +128.8 and −114.2 →
   +121.0), so the rise belongs to those seeds, not to learning. D doesn't show
   learning across games; step L, with 32 games a copy, is the test of that.
+
+- **The long learning curve (step L, 2026-10-20): haiku-memory-4 doesn't get better
+  over 16 games.** 8 copies × 16 games in a row against code-planner-fish at 30 × 60,
+  each copy on its own memory; $3.10. Two games crashed in round 28 on a planner bug
+  (`buy(s, [])` returned None on an island overfilled by expected crops and rebels;
+  fixed in `5e64b26`, after these series had loaded the old code) and are left out:
+  126 games, numbered by the order played.
+
+  | Games | Margin vs code-planner-fish | 95% interval |
+  |---|---|---|
+  | 1–4 | +1.4 | ±64.3 |
+  | 5–8 | +59.0 | ±60.6 |
+  | 9–12 | +39.9 | ±74.3 |
+  | 13–16 | +38.5 | ±118.8 |
+
+  Overall +34.6 a game (−6.6 to +75.8), 68 of 126 won, scores 2,320 to 2,285. The
+  trend is flat: −0.19 a game, −3 ± 134 from game 1 to 16. 4 of 8 copies did better in
+  games 9–16 than 1–8. The low first block is games 2 and 4 (game 1, empty memory, was
+  +106), and odd games (the left seat) beat even ones throughout. Raw scores tell the
+  same story, and code-planner-fish's rise and fall with them, so the seeds set the
+  level; the margin is the better measure.
+
+  What it bought barely changed after game 4: schools at rounds 10/20/30, houses,
+  factories, boats, crops, fishing (85–86% of rounds) and departures from the advice
+  (41% → 38% of rounds) all within noise. Two shifts short of significance: census
+  lower (−59 at round 20, −86 at round 30), in line with the "watch census growth" rule
+  its reflection wrote by game 4; and more rebels sent (4.9 → 7.1 a game), against its
+  own rule. Its rules were rewritten after every game, but advised by
+  code-planner-fish it keeps playing the advisor's build: memory changed what it
+  knows more than what it does.
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
