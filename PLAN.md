@@ -1423,7 +1423,7 @@ client, so this is naming, not function); a Sonnet run needs only the model name
 
 ## 12. Current plan (2026-10-20): learning to beat code-planner-fish
 
-This is the plan the project is following now. §12.1 will log the work done under it.
+This is the plan the project is following now. §12.1 logs the work done under it.
 
 ### The goal
 
@@ -1496,8 +1496,8 @@ the curve.
 
 | Step | What | API cost | Status |
 |---|---|---|---|
-| **H** | **Headroom:** where code-planner-fish loses points at 30 × 60 s, from the games already logged: pirates and boats lost, rounds it saved, rounds under 100, census against schools, its forecast against the result | none | next |
-| **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | after H |
+| **H** | **Headroom:** where code-planner-fish loses points at 30 × 60 s, from the games already logged: pirates and boats lost, rounds it saved, rounds under 100, census against schools, its forecast against the result | none | **done** (§12.1) |
+| **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **next** |
 | **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | after P |
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | priced from S's games before launch | after S |
 | **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | after C |
@@ -1507,3 +1507,36 @@ strategy already beats code-planner-fish by a wide margin, there is room for a l
 to find it and others; if nothing does, the target needs rethinking first.
 
 Budget: about $9.50 of Anthropic credit left after step B2.
+
+### 12.1 Progress
+
+- **Step H, headroom (2026-10-20): code-planner-fish leaves 695 points a game on the
+  table, most of them in the first 10 rounds, and ends with 437 gold it never uses.**
+  Every logged 30 × 60 s game of code-planner-fish against another agent, 264 games
+  (haiku-memory-4 158, haiku-memory-2-fa 96, code-planner 10); its opponents were mostly
+  LLMs advised by code-planner-fish itself, so it won 124 and lost 140.
+  `tools/headroom.py` reports it.
+
+  | Where | What it shows | Points or gold |
+  |---|---|---|
+  | **Rounds 1–10** | round scores average 52; no house until round 3, about one by round 10; the planner buys factories, crops and a boat first | ~480 of the 695 points lost |
+  | **Rounds 11–20** | scores rise from 75 to 93 as houses and schools come in | ~165 points |
+  | **Rounds 21–30** | scores 93–95, close to the cap of 100 a round | ~53 points |
+  | **Its forecast** | at round 1 it predicts a final total 289 points above what it gets (12%); 115 at round 11, 43 at round 21; worse in the games it lost (368 against 199) | an optimistic simulator steers every plan |
+  | **Gold** | unspent gold climbs from about 50 to 437 by round 30, with 9 squares still free; its own score is near the cap, so the gold has nothing left to buy for itself | 321 a round over rounds 21–30: about 10 rebels or 8 PT boats, never spent on the opponent |
+  | **Pirates** | 6.1 boats launched and 2.8 lost to pirates a game | ~150 gold a game on boats |
+
+  What separates its wins from its losses (correlation with the margin): rounds at
+  100 (+0.65), schools at round 20 (9.0 against 6.9, +0.58), its forecast error (+0.65
+  to +0.69 in absolute terms: losses are games that went worse than planned), census at
+  round 30 (1,359 against 1,461, −0.36) and rebels on its own island (−0.42). Boats lost
+  matter less than expected (−0.23).
+
+  So the room is in four places. **The opening**: whether a house earlier beats the
+  planner's factory-first start, a trade-off it judges with an optimistic simulator.
+  **Calibration**: the 12% optimism is exactly what calibration memory is for.
+  **Idle gold late**: hundreds of gold a game that could go on rebels and PT boats
+  against the opponent, a lever nothing has used. **Population**: more schools by round
+  20 and a lower census in the games it won. The food and GDP split per round is
+  approximate (a boat out fishing isn't counted in the holdings), so the per-part
+  shortfalls aren't reported.
