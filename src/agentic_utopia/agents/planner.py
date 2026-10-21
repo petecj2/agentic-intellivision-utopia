@@ -291,7 +291,7 @@ class FishingPlanner(Planner):
             rounds_left = obs.rounds_total - obs.round + 1
             depth = self.DEPTH if rounds_left <= self.DEEP_WITHIN else 1
             sim = replace(sim_from(obs), fish_gold=self.fish_gold)
-            items, total = plan_round(sim, rounds_left, depth=depth)
+            items, total = self.plan(sim, rounds_left, depth, obs)
             self.queue = sorted(items, key=lambda i: -COSTS[i])
             self.last_plan = {"round": obs.round, "buy": list(items), "predicted_total": total, "depth": depth,
                               "forecast_final": obs.me.total_score + total}
@@ -307,6 +307,8 @@ class FishingPlanner(Planner):
                 return cmd
         if self.fishing_round == obs.round:
             return None
+        if not steering and (cmd := self.after_purchases(obs)) is not None:
+            return cmd
         if steering:
             self.fishing_round = obs.round
             budget = max(0, (obs.timer - 4) * 60)
@@ -319,6 +321,16 @@ class FishingPlanner(Planner):
             return ChaseFish(obs.side, stop=stop)
         if any(b.owner == obs.side and b.kind == "fishing_boat" for b in obs.state.boats):
             return TakeBoat(obs.side)
+        return None
+
+    def plan(self, sim: Sim, rounds_left: int, depth: int, obs: Observation) -> tuple[tuple[str, ...], int]:
+        """This round's purchases and their simulated total (the probes in agents/probes.py
+        change this)."""
+        return plan_round(sim, rounds_left, depth=depth)
+
+    def after_purchases(self, obs: Observation):
+        """A command to run once this round's purchases are done, before fishing; None
+        for none (the probes use it for rebels)."""
         return None
 
     def on_result(self, command):
