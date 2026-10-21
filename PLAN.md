@@ -1498,8 +1498,8 @@ the curve.
 |---|---|---|---|
 | **H** | **Headroom:** where code-planner-fish loses points at 30 × 60 s, from the games already logged: pirates and boats lost, rounds it saved, rounds under 100, census against schools, its forecast against the result | none | **done** (§12.1) |
 | **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **done** (§12.1): only late rebels, +45 |
-| **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **next** |
-| **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | priced from S's games before launch | after S |
+| **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **done** (§12.1) |
+| **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **next**, waiting on funds |
 | **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | after C |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
@@ -1586,3 +1586,58 @@ Budget: about $9.50 of Anthropic credit left after step B2.
   should try first in step S: when to start rebels, how many and what to keep back,
   the PT raid once it works from both seats, and both of them against opponents that
   aren't code-planner-fish (step G), since the user won't leave gold idle.
+
+- **PT raid, fixed, and the rebels sweep (2026-10-21): the PT raid beats
+  code-planner-fish by +599 a game; rebels are worth about +50 however they are
+  tuned.** Same 10 seeds × both seats at 30 × 60 s, seat-paired.
+  - **Why the raid never launched from the right seat:** not the harbour. The planner
+    spends nearly all its gold each round, so the raid rarely had 65 to hand, and by
+    the time it did (round 16 on seed 4900) the opponent had stopped buying boats. The
+    raid now plans with the PT boat's 40 gold set aside while the opponent has a
+    fishing boat, and launches it after its purchases (`probes.PTRaid.plan`).
+
+  | Probe | Margin a game | 95% interval | Seeds ahead | Rounds 1–10 / 11–20 / 21–30 |
+  |---|---|---|---|---|
+  | **probe-pt-raid** | **+598.9** | **+314.9 to +882.8** | 8 of 10 (17–3 in games) | +1 / +184 / +414 |
+  | probe-rebels-r15x5 (from 15, 5 a round, keep 30) | +53.9 | +25.0 to +82.7 | 10 of 10 | 0 / +1 / +53 |
+  | probe-rebels-x5 (from 21, 5 a round) | +53.9 | +26.5 to +81.2 | 8 | 0 / 0 / +54 |
+  | probe-rebels (from 21, 3 a round, keep 60) | +45.0 | +22.4 to +67.7 | 8 | 0 / 0 / +45 |
+  | probe-rebels-r15 (from 15) | +43.9 | +21.3 to +66.4 | 8 | 0 / +1 / +43 |
+
+  - **The raid works by breaking code-planner-fish:** it rebuys a fishing boat every
+    time one sinks (17.9 launched and 16.8 sunk a game, against 6.2 and 2.9 normally)
+    and has no boat for about 26 of 30 rounds. Its census runs to 1,800–3,000 and it
+    scores about 1,090. The raider pays for it too, about 1,690 against a normal 2,300,
+    since it stops fishing. It lost 3 of 20 games.
+  - **That is an exploit of a deterministic bot, not a strategy that would beat a
+    person.** A player who sees a PT boat waiting would stop rebuying boats, fish
+    away from it, or raid back. The plan's warning applies directly: memory that learns
+    "raid" against code-planner-fish learns about code-planner-fish. Step G has to test
+    it against an opponent that answers a raid (code-planner-fish that stops rebuying
+    boats while a PT boat is near would be a cheap first one), and C's curve should be
+    read with this in mind.
+  - **Rebels are an on/off lever:** starting at round 15 sends no more (about 11 a game
+    either way: the planner has no spare gold before round 21), and 5 a round adds
+    about 9 points. A learner has little to tune here beyond turning them on.
+
+- **Step S, built (2026-10-21): strategy-memory and claude-strategy-memory**
+  (`agents/strategy.py`, AGENTS.md). code-planner-fish carries out a strategy chosen at
+  rounds 1, 11 and 21 from a menu of step P's levers (4, 4 and 5 arms); a strategy
+  ledger records each choice and its value (the margin from that point to the end);
+  the code version chooses by Thompson sampling, the Claude version by asking Claude
+  with the same ledger, calibration and opponent record in front of it. Both plan with
+  their own measured fishing gold. `UTOPIA_MEMORY_FROZEN=1` freezes a checkpoint (and
+  lets its evaluation games run in parallel).
+  - **Smoke games** (30 × 60 s against code-planner-fish, one each): strategy-memory
+    sampled schools, planner, rebels-3+pt-raid and won 2,483–2,339; claude-strategy-memory
+    first chose planner at all three points ("the safe choice" with an empty memory:
+    §11's anchoring again) and won 2,547–2,502. Told that planner everywhere is
+    code-planner-fish's own play and worth about 0 against it, it explored: discount,
+    pt-raid, pt-raid, and won 2,106–1,942. Claude cost $0.0006–0.0009 a game.
+  - **For step C:** with Haiku the whole curve is about $1 (4 copies × 64 training
+    games, plus 5 checkpoints × 4 copies × 32 evaluation games, about 900 games); with
+    Sonnet about $16. Time is the real cost: about 6.6 minutes a game per slot with 8
+    running, so roughly 7 hours of training (copies side by side) and 9 of evaluation
+    per arm. Checkpoints are copies of a copy's folder (`strategy-memory-copy1` →
+    `strategy-memory-copy1-ck8`), evaluated with `UTOPIA_MEMORY_COPY=1-ck8
+    UTOPIA_MEMORY_FROZEN=1`.
