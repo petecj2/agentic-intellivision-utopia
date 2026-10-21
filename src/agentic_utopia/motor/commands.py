@@ -453,3 +453,69 @@ class ChaseFish(Command):
                 io = yield {"disc": want}
             else:
                 io = yield {}
+
+
+@dataclass
+class ChaseBoat(Command):
+    """Steer our PT boat onto the opponent's fishing boat, which sinks it (manual: a PT
+    boat "sinks the opponent's fishing boats by moving onto them").
+
+    The target is the opponent's fishing boat it is steering, else its nearest anchored
+    one; the PT boat sails round the islands to it (motor/water.py). Runs until
+    ``stop(state)`` is true (succeeded); ``detail["sinks"]`` counts the times a target
+    went down while we chased it. Fails if we aren't steering a PT boat.
+    """
+
+    stop: object = None  # callable(GameState) -> bool; None means chase forever
+
+    def describe(self) -> str:
+        return "chase boat"
+
+    def _target(self, state: GameState, boat):
+        other = "R" if self.side == "L" else "L"
+        cur = state.cursors.get(other)
+        if cur is not None and cur.kind == "fishing_boat":
+            return cur.x88 / 256, cur.y88 / 256
+        anchored = [cell_centre(b.row, b.col) for b in state.boats if b.owner == other and b.kind == "fishing_boat"]
+        return min(anchored, key=lambda p: math.dist(p, boat), default=None)
+
+    def run(self):
+        io = yield {}
+        cur = self._cursor(io[1])
+        if cur is None or cur.kind != "pt_boat":
+            raise CommandFailed("not steering a PT boat")
+        held = NO_DISC
+        other = "R" if self.side == "L" else "L"
+        self.detail = {"sinks": 0}
+        was_sinking = False
+        anchored = None
+        while True:
+            frame, state = io
+            cur = self._cursor(state)
+            if cur is None or cur.kind != "pt_boat":
+                raise CommandFailed(f"lost the PT boat ({cur.kind if cur else 'no cursor'})")
+            if self.stop is not None and self.stop(state):
+                return
+            theirs = state.cursors.get(other)
+            sinking = theirs is not None and theirs.kind == "sinking_boat"
+            if sinking and not was_sinking:
+                self.detail["sinks"] += 1
+            was_sinking = sinking
+            boat = (cur.x88 / 256, cur.y88 / 256)
+            now = [cell_centre(b.row, b.col) for b in state.boats if b.owner == other and b.kind == "fishing_boat"]
+            if anchored is not None and len(now) < len(anchored) and any(math.dist(p, boat) < 10 for p in anchored):
+                self.detail["sinks"] += 1  # an anchored boat went down beside us
+            anchored = now
+            target = self._target(state, boat)
+            want = NO_DISC
+            if target is not None:
+                land = water.land_cells(state)
+                aim = water.clamp_to_sea(*target)
+                way = water.next_waypoint(boat, aim, land) or aim
+                if math.dist(way, boat) > 0.5:
+                    want = steer.best_direction(way[0] - boat[0], way[1] - boat[1])
+            if want != held:
+                held = want
+                io = yield {"disc": want}
+            else:
+                io = yield {}

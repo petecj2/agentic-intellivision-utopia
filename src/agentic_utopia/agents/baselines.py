@@ -205,7 +205,7 @@ def _register_more() -> None:
     from .haiku_memory4 import HaikuMemory4
     from .planner import FishingPlanner, Planner
     from .planner_memory import FishingPlannerMemory
-    from .probes import Discounted, HouseFirst, LateRebels, SchoolsFirst
+    from .probes import Discounted, HouseFirst, LateRebels, PTRaid, SchoolsFirst
 
     REGISTRY[Planner.name] = Planner
     REGISTRY[FishingPlanner.name] = FishingPlanner
@@ -219,7 +219,7 @@ def _register_more() -> None:
     REGISTRY[HaikuFishAdvisor.name] = HaikuFishAdvisor
     REGISTRY[HaikuMemory2FishAdvisor.name] = HaikuMemory2FishAdvisor
     REGISTRY[HaikuMemory4.name] = HaikuMemory4
-    for probe in (HouseFirst, SchoolsFirst, Discounted, LateRebels):
+    for probe in (HouseFirst, SchoolsFirst, Discounted, LateRebels, PTRaid):
         REGISTRY[probe.name] = probe
 
 

@@ -13,6 +13,9 @@ much room there is. Step H (section 12.1) chose them:
   12% high at round 1.
 - probe-rebels: idle gold. From round 21, after its own purchases, rebels on the
   opponent's island with gold beyond a reserve; it ends games with 437 gold unspent.
+- probe-pt-raid: fishing decides these games, and code-planner-fish fishes every
+  round. A PT boat, and after its purchases each round it hunts the opponent's fishing
+  boat instead of fishing (and fishes when there is nothing to hunt).
 
 Everything else is code-planner-fish's: the same simulator, the same fishing.
 """
@@ -21,10 +24,10 @@ from __future__ import annotations
 
 import math
 
-from ..motor.commands import BuyRebels
+from ..motor.commands import Anchor, BuyRebels, ChaseBoat, Launch, TakeBoat
 from ..game.rules import COSTS
 from .base import Observation
-from .baselines import LATE
+from .baselines import LATE, harbour_free
 from .planner import FishingPlanner, Sim, buy, candidate_sets, greedy_round, plan_round, score_and_next
 
 
@@ -138,3 +141,68 @@ class LateRebels(FishingPlanner):
             return None
         self.rebels_sent += 1
         return BuyRebels(obs.side)
+
+
+class PTRaid(FishingPlanner):
+    """code-planner-fish with a PT boat: after its purchases each round it takes the PT
+    boat out and hunts the opponent's fishing boat until 4 s before the round ends,
+    instead of fishing. It buys the PT boat (40) once it has RESERVE gold beyond it and
+    its harbour is free, and fishes in any round with nothing to hunt."""
+
+    name = "probe-pt-raid"
+    RESERVE = 25
+    FROM_ROUND = 2
+
+    def reset(self, side, rounds, seconds, seed=0):
+        super().reset(side, rounds, seconds, seed)
+        self.raid_round = None
+
+    @staticmethod
+    def _other(obs):
+        return "R" if obs.side == "L" else "L"
+
+    def _prey(self, obs) -> bool:
+        st, other = obs.state, self._other(obs)
+        cur = st.cursors.get(other)
+        return (cur is not None and cur.kind == "fishing_boat") or any(
+            b.owner == other and b.kind == "fishing_boat" for b in st.boats)
+
+    def act(self, obs: Observation):
+        cur = obs.state.cursors.get(obs.side)
+        if cur is not None and cur.kind == "pt_boat" and (self.planned_round != obs.round or obs.timer <= LATE + 1):
+            return Anchor(obs.side)  # bring the cursor home before planning, and at the round's end
+        return super().act(obs)
+
+    def after_purchases(self, obs: Observation):
+        st, side = obs.state, obs.side
+        if obs.round < self.FROM_ROUND or obs.timer <= LATE + 2:
+            return None
+        cur = st.cursors.get(side)
+        pt = [b for b in st.boats if b.owner == side and b.kind == "pt_boat"]
+        steering_pt = cur is not None and cur.kind == "pt_boat"
+        if steering_pt:
+            if self.raid_round == obs.round or not self._prey(obs):
+                return Anchor(side) if not self._prey(obs) else None
+            self.raid_round = obs.round
+            budget, seen = max(0, (obs.timer - 4) * 60), [0]
+
+            def stop(state, budget=budget, seen=seen):
+                seen[0] += 1
+                return seen[0] >= budget
+
+            return ChaseBoat(side, stop=stop)
+        if self.raid_round == obs.round or not self._prey(obs):
+            return self._take_fishing_boat(obs)
+        if not pt:
+            if obs.me.gold >= COSTS["pt_boat"] + self.RESERVE and harbour_free(obs):
+                return Launch(side, kind="pt_boat")
+            return self._take_fishing_boat(obs)
+        return TakeBoat(side, cell=(pt[0].row, pt[0].col))
+
+    def _take_fishing_boat(self, obs):
+        """Take our fishing boat by its cell, so TakeBoat's nearest-boat default doesn't
+        pick the PT boat; code-planner-fish then chases fish with it."""
+        if self.fishing_round == obs.round:
+            return None
+        ours = [b for b in obs.state.boats if b.owner == obs.side and b.kind == "fishing_boat"]
+        return TakeBoat(obs.side, cell=(ours[0].row, ours[0].col)) if ours else None
