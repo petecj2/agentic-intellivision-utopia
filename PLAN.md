@@ -1641,3 +1641,21 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     per arm. Checkpoints are copies of a copy's folder (`strategy-memory-copy1` →
     `strategy-memory-copy1-ck8`), evaluated with `UTOPIA_MEMORY_COPY=1-ck8
     UTOPIA_MEMORY_FROZEN=1`.
+
+- **code-planner-fish-wary, the first opponent that answers a raid (2026-10-21).**
+  code-planner-fish that, while the opponent has a PT boat on the water, buys no
+  fishing boats and runs from the PT boat while fishing; otherwise identical, and
+  still deterministic. probe-pt-raid against it, same 20 games: **+36.4 a game**
+  (−112 to +185), against +599 when code-planner-fish keeps rebuying. So the raid's
+  edge is almost all the exploit.
+
+- **Step C launched (2026-10-21, 13:4x), unattended:** `tools/curve.py run
+  runs/curve-c-20261021`, under `caffeinate`. Both arms (strategy-memory, and
+  claude-strategy-memory on Haiku 5.5), 4 copies each, each copy training on its own
+  seeds (10000 + 1000 k) against code-planner-fish; checkpoints at 8, 16, 32 and 64
+  games, each frozen and evaluated on seeds 4000–4035 × both seats against
+  code-planner-fish while training goes on; checkpoint 0 (empty memory) once per arm;
+  checkpoint 0 and the final checkpoints also against code-planner-fish-wary. Frozen
+  Claude is told evaluation games aren't remembered, so it shouldn't explore. A dry
+  run (2 training games, every kind of evaluation) went end to end first. The report
+  is `runs/curve-c-20261021/report.txt`.
