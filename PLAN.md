@@ -1060,9 +1060,10 @@ and was thrown away; its scores were unaffected and were re-run anyway).
 
 ---
 
-## 11. Current plan (2026-10-19)
+## 11. Previous plan: does memory help whatever the model? (2026-10-19)
 
-This is the plan the project is following now. §11.1 logs the work done under it.
+The plan the project followed until 2026-10-20; §11.1 logs the work done under it.
+What it found, and the plan that replaced it, are in §12.
 
 ### The research question
 
@@ -1121,7 +1122,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
 | D | **Long games:** the four arms of the first Haiku test (§11.1) at 30 × 60 s, 4 copies × 8 games an arm (seeds 800–875), against code-planner-fish | ~$2–3 | ~2½–3 h at 8 games at once | **done** (2026-10-20, $2.36; §11.1) |
 | **L** | **Long learning curve:** haiku-memory-4 alone, 8 copies × 16 games in a row at 30 × 60 s; does its margin against code-planner-fish rise with games played? (below) | ~$2.30 | ~2½–3 h | **done** (2026-10-20, $3.10; §11.1) |
-| **B** | **Memory on another model:** claude-memory-2 with and without memory (`[]`), on Haiku 5.5 and on Sonnet 5.5, advised by code-planner, 4 copies × 16 games an arm at 10 × 30 s against code-planner-fish (seeds from 3000 + 100·(copy−1)); paired by seed and seat. Dry run: Sonnet $0.055 a game, 2 s a decision, departing from the advice in 75% of rounds | ~$9–10 | ~2 h | **done** (2026-10-20, $3.21, 40 min; §11.1) |
+| **B2** | **Memory on another model:** claude-memory-2 with and without memory (`[]`), on Haiku 5.5 and on Sonnet 5.5, advised by code-planner, 4 copies × 16 games an arm at 10 × 30 s against code-planner-fish (seeds from 3000 + 100·(copy−1)); paired by seed and seat. Dry run: Sonnet $0.055 a game, 2 s a decision, departing from the advice in 75% of rounds | ~$9–10 | ~2 h | **done** (2026-10-20, $3.21, 40 min; §11.1) |
 | 3 | Why long games flip | none | — | started (§7.12): schools, population, pirates |
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
 | 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
@@ -1395,7 +1396,7 @@ Done, with tests (173 pass), no API spend:
   code-planner-fish it keeps playing the advisor's build: memory changed what it
   knows more than what it does.
 
-- **Memory on another model (step B, 2026-10-20): Sonnet 5.5 did worse than Haiku 5.5,
+- **Memory on another model (step B2, 2026-10-20): Sonnet 5.5 did worse than Haiku 5.5,
   and memory helped neither clearly.** claude-memory-2 (haiku-memory-2 on any Claude
   model) with and without memory, on Haiku and Sonnet, advised by code-planner, 4
   copies × 16 games an arm at 10 × 30 s against code-planner-fish, all paired by seed
@@ -1420,3 +1421,89 @@ Done, with tests (173 pass), no API spend:
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
 
+## 12. Current plan (2026-10-20): learning to beat code-planner-fish
+
+This is the plan the project is following now. §12.1 will log the work done under it.
+
+### The goal
+
+In a strategic game like Utopia, can a model, memory, or both beat a good heuristic
+agent? The heuristic is **code-planner-fish**, which stays deterministic. Success has
+two parts, and both are needed:
+
+1. **A learning curve that comes from memory.** This matters most: the agent plays
+   better the more games it has remembered.
+2. **The curve ends clearly above code-planner-fish.** A curve that never beats it is
+   the Pac-Man result again.
+
+Rebels and PT boats are fair game. The eventual opponent is the user, who is not
+deterministic, so what memory learns has to be about the game and about opponents in
+general, in terms of what anyone can see on the screen.
+
+### Why §11's agents couldn't get there
+
+- **They were anchored to the advice.** Each round the model got the planner's
+  suggestion and chose whether to depart. It followed (no gain) or departed and lost
+  points: Haiku followed code-planner-fish in 85–90% of rounds at 10 × 30 s, and
+  Sonnet, making more of its own choices, did worse than Haiku (−20.5, step B2).
+- **They asked the model to do the planner's job.** Weighing 30 rounds of
+  consequences is arithmetic, and the simulator does it better.
+- **Their memory looked backward.** Facts, rules and past rounds record what
+  happened; the impact lessons were averages simulated by the planner itself, so they
+  mostly said the planner was right. Rules were rewritten after every game, but what
+  the agent bought didn't change (step L).
+- **Nothing used the levers the planner ignores.** code-planner-fish never looks at
+  the opponent, never uses rebels or PT boats, plans on an average catch and ignores
+  pirates, and re-plans one round at a time with no long-term strategy.
+- **The curve was measured on the training games,** each on a different seed, so a
+  ±200 swing per game at 30 × 60 s buried any trend.
+
+### The agent: the model proposes, the simulator tests, memory corrects
+
+| Layer | Done by | What it does |
+|---|---|---|
+| **Strategist** | the model, at rounds 1, 10 and 20 | Proposes 3–5 whole-game strategies as concrete targets: schools by round 10, a census ceiling, boat policy, when to save, when to use a PT boat or rebels |
+| **Look-ahead** | code | Simulates each strategy to the end of the game with the simulator as corrected by memory, including the opponent's likely response; returns predicted totals and risks |
+| **Choice** | the model, with those numbers | Picks a strategy or revises one, weighing what the simulator can't: pirates, the opponent's boat, timing |
+| **Executor** | code | Carries out the chosen targets each round, as code-planner-fish carries out its plan |
+| **Memory** | code, after each game | The two kinds below |
+
+What memory keeps, all of it pointed at the next decision:
+
+| Memory | What it learns | Example | How it changes play |
+|---|---|---|---|
+| **Calibration** | where the simulator's predictions were wrong | fishing gold by round, actual against predicted; how often pirates sink a boat; real crop survival; when rebellions happen | every look-ahead gets more accurate |
+| **Strategy ledger** | which strategy, chosen from which situation, led to what final margin | "schools first from a census over 1,200 at round 10: +40 over 6 games" | which strategy gets chosen; tried strategies are weighed against untried ones, so it explores early and settles on winners |
+| **Opponents in general** | patterns keyed on what can be seen | "an opponent whose boat sits in the harbour is open to a PT boat"; "an opponent ahead on schools wins late" | which strategies are proposed and how the look-ahead models the opponent |
+
+**A code-only version, alongside:** the same look-ahead and memory, with code choosing
+strategies from the ledger instead of the model. The question is "a model, memory, or
+both", and this arm separates what memory adds from what the model adds.
+
+### Measuring the curve: frozen checkpoints on fixed seeds
+
+- **Train** each copy on a stream of games against code-planner-fish, as in step L.
+- **Checkpoint** its memory at games 0, 8, 16, 32 and 64.
+- **Evaluate** each checkpoint, frozen, on **the same evaluation seeds** (for example 16
+  seeds × both seats, kept apart from the training seeds).
+
+Every checkpoint plays the same games, so the seeds cancel and the curve shows memory
+alone; each checkpoint also says whether it beats code-planner-fish yet. Evaluation at
+30 × 60 s, where strategy matters; the cost of the evaluation games is the main cost of
+the curve.
+
+### The steps
+
+| Step | What | API cost | Status |
+|---|---|---|---|
+| **H** | **Headroom:** where code-planner-fish loses points at 30 × 60 s, from the games already logged: pirates and boats lost, rounds it saved, rounds under 100, census against schools, its forecast against the result | none | next |
+| **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | after H |
+| **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | after P |
+| **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | priced from S's games before launch | after S |
+| **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | after C |
+
+H and P cost nothing and decide whether the rest is worth building: if a hard-coded
+strategy already beats code-planner-fish by a wide margin, there is room for a learner
+to find it and others; if nothing does, the target needs rethinking first.
+
+Budget: about $9.50 of Anthropic credit left after step B2.

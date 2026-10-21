@@ -2,7 +2,7 @@
 
 The policies that play Utopia: what each one does, how its decision loop works, and
 how they differ. The code is in [`src/agentic_utopia/agents/`](src/agentic_utopia/agents/);
-the steps that built them are in [PLAN.md](PLAN.md) §7.5–7.10; what they're being used to test now, whether memory helps whatever the model, is the current plan in [PLAN.md](PLAN.md) §11.
+the steps that built them are in [PLAN.md](PLAN.md) §7.5–7.10; what they were used to test, whether memory helps whatever the model, is in [PLAN.md](PLAN.md) §11; the current plan, an agent that learns to beat code-planner-fish, is §12.
 
 ```
 uv run utopia-agent agents                                # list them
