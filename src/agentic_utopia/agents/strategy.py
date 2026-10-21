@@ -412,6 +412,8 @@ class ClaudeStrategyMemory(StrategyMemory):
     def message(self, obs, sit, ahead, stats, post) -> str:
         sigma = pooled_sigma(self.ledger, obs.round)
         lines = [f"DECISION POINT: round {obs.round} of {obs.rounds_total}. Games in your memory: {len(self.ledger)}.",
+                 *(["This game is an evaluation: nothing from it will be remembered, so don't explore; choose "
+                    "the arm you believe is best."] if frozen() else []),
                  "", "MENU AND LEDGER (value = your points gained from here to the end minus the opponent's):"]
         for arm, (_, what) in ARMS[obs.round].items():
             s = stats[arm]

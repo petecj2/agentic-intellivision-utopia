@@ -167,3 +167,18 @@ def test_fishing_planner_anchors_last_rounds_boat_before_planning():
     a.planned_round = 1
     assert isinstance(a.act(_fish_obs(state(cursor=("fishing_boat", 30, 60)), rnd=2)), Anchor)
     assert a.planned_round == 1  # plans once the cursor is back
+
+
+def test_the_wary_planner_buys_no_boat_while_a_pt_boat_is_out():
+    from agentic_utopia.agents.base import Observation
+    from agentic_utopia.game.state import Boat
+    from test_agents import state
+    s = P.Sim(gold=100, pop=1000, fish_gold=P.fish_gold_for(60))
+    plain, _ = P.plan_round(s, 30)
+    assert "fishing_boat" in plain
+    a = P.WaryFishingPlanner()
+    a.reset("L", 30, 60, seed=1)
+    calm = Observation(0, "L", 1, 30, 60, 55, state())
+    raided = Observation(0, "L", 1, 30, 60, 55, state(boats=[Boat("R", "pt_boat", 2, 10)]))
+    assert a.plan(s, 30, 1, calm)[0] == plain
+    assert "fishing_boat" not in a.plan(s, 30, 1, raided)[0]

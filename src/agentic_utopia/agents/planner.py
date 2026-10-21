@@ -273,6 +273,7 @@ class FishingPlanner(Planner):
     """
 
     name = "code-planner-fish"
+    FLEE_PT = False  # run from the opponent's PT boat while fishing (code-planner-fish-wary)
 
     def reset(self, side, rounds, seconds, seed=0):
         super().reset(side, rounds, seconds, seed)
@@ -318,7 +319,7 @@ class FishingPlanner(Planner):
                 seen[0] += 1
                 return seen[0] >= budget
 
-            return ChaseFish(obs.side, stop=stop)
+            return ChaseFish(obs.side, stop=stop, flee_pt=self.FLEE_PT)
         if any(b.owner == obs.side and b.kind == "fishing_boat" for b in obs.state.boats):
             return TakeBoat(obs.side)
         return None
@@ -336,3 +337,42 @@ class FishingPlanner(Planner):
     def on_result(self, command):
         if isinstance(command, TakeBoat) and command.status == "failed":
             self.fishing_round = self.planned_round  # don't retry it all round
+
+
+def plan_round_without(s: Sim, rounds_left: int, item: str, depth: int = 1) -> tuple[tuple[str, ...], int]:
+    """plan_round over only the sets that don't buy ``item``."""
+    best, best_total = (), -1
+    for items in candidate_sets(s):
+        if item in items:
+            continue
+        t = buy(s, list(items))
+        if t is None:
+            continue
+        total = rollout(t, rounds_left, depth)
+        key = (total, -len(items), -sum(COSTS[i] for i in items))
+        if key > (best_total, -len(best), -sum(COSTS[i] for i in best)):
+            best, best_total = items, total
+    return best, best_total
+
+
+class WaryFishingPlanner(FishingPlanner):
+    """code-planner-fish that answers a PT raid (PLAN.md section 12, step G): while the
+    opponent has a PT boat on the water it buys no fishing boats and runs from the PT boat while fishing.
+    Once the PT boat is gone it plays as code-planner-fish again. It stays
+    deterministic. code-planner-fish rebuys a sunk boat every round, which is what
+    probe-pt-raid's +599 a game exploits."""
+
+    name = "code-planner-fish-wary"
+    FLEE_PT = True
+
+    @staticmethod
+    def threatened(obs: Observation) -> bool:
+        other = "R" if obs.side == "L" else "L"
+        cur = obs.state.cursors.get(other)
+        return (cur is not None and cur.kind == "pt_boat") or any(
+            b.owner == other and b.kind == "pt_boat" for b in obs.state.boats)
+
+    def plan(self, sim: Sim, rounds_left: int, depth: int, obs: Observation) -> tuple[tuple[str, ...], int]:
+        if not self.threatened(obs):
+            return super().plan(sim, rounds_left, depth, obs)
+        return plan_round_without(sim, rounds_left, "fishing_boat", depth=depth)

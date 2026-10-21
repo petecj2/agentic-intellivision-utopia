@@ -392,6 +392,8 @@ class ChaseFish(Command):
 
     stop: object = None  # callable(GameState) -> bool; None means chase forever
     flee_within: float = 20.0
+    #: Also run from the opponent's PT boat while they steer it (code-planner-fish-wary).
+    flee_pt: bool = False
     aim_offset: float = -3.0
     close_enough: float = 2.5
 
@@ -433,6 +435,9 @@ class ChaseFish(Command):
             land = water.land_cells(state)
             want = NO_DISC
             pirates = [(o.x88 / 256, o.y88 / 256) for o in state.of_kind("pirate")]
+            pt = state.cursors.get("R" if self.side == "L" else "L") if self.flee_pt else None
+            if pt is not None and pt.kind == "pt_boat":
+                pirates.append((pt.x88 / 256, pt.y88 / 256))
             threat = min(pirates, key=lambda p: math.dist(p, boat), default=None)
             if threat and math.dist(threat, boat) < self.flee_within:
                 want = self._flee(boat, threat, land)

@@ -357,6 +357,12 @@ flowchart TD
 - **Results** (PLAN.md §7.12): against the code-planner **14–6, +24.4 a game** at
   10 × 30 s (interval +8.1 to +40.7) and **8–2, +51.8** at 30 × 60 s (median +126,
   interval −100 to +203). That is plain haiku's margin or better, with no LLM.
+- **code-planner-fish-wary** is code-planner-fish that answers a PT raid: while the
+  opponent has a PT boat on the water it buys no fishing boats, and its boat runs from
+  the PT boat while fishing (`ChaseFish(flee_pt=True)`); once the PT boat is gone it
+  plays as code-planner-fish. Still deterministic. It exists because code-planner-fish
+  rebuys a sunk boat every round, which probe-pt-raid exploits for +599 a game
+  (PLAN.md §12.1), and a person wouldn't; it is the first opponent for step G.
 - **code-planner-fish-memory** is the same agent learning its fishing numbers (gold a
   second, seconds out, boats lost) from its own past games, kept in
   `agent_memory/code-planner-fish-memory/`: memory with no model (PLAN.md §11.1).
