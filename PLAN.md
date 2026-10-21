@@ -1497,8 +1497,8 @@ the curve.
 | Step | What | API cost | Status |
 |---|---|---|---|
 | **H** | **Headroom:** where code-planner-fish loses points at 30 × 60 s, from the games already logged: pirates and boats lost, rounds it saved, rounds under 100, census against schools, its forecast against the result | none | **done** (§12.1) |
-| **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **next** |
-| **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | after P |
+| **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **done** (§12.1): only late rebels, +45 |
+| **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **next** |
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | priced from S's games before launch | after S |
 | **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | after C |
 
@@ -1540,3 +1540,49 @@ Budget: about $9.50 of Anthropic credit left after step B2.
   20 and a lower census in the games it won. The food and GDP split per round is
   approximate (a boat out fishing isn't counted in the holdings), so the per-part
   shortfalls aren't reported.
+
+- **Step P, lever probes (2026-10-21): of four hard-coded levers only one beats
+  code-planner-fish, rebels with its idle gold late in the game, by +45 a game; the
+  other three lose.** Each probe is code-planner-fish with one strategy changed
+  (`agents/probes.py`), 10 seeds (4000–4045) × both seats at 30 × 60 s, no model.
+  Margins are paired by seed (the two seats of a seed averaged), which removes the seat
+  advantage; unpaired, every interval is two to five times wider.
+
+  | Probe | What it changes | Margin a game | 95% interval | Seeds ahead | Rounds 1–10 / 11–20 / 21–30 |
+  |---|---|---|---|---|---|
+  | **probe-rebels** | from round 21, up to 3 rebels a round onto the opponent, keeping 60 gold | **+45.0** | **+22.4 to +67.7** | **8 of 10** | 0 / 0 / +45 |
+  | probe-discount | look-ahead weights round k ahead by 0.97^k | −39.2 | −151.6 to +73.1 | 4 | −2 / −52 / +14 |
+  | probe-schools | at least 3 schools by round 10 and 9 by round 20 | −106.0 | −211.3 to −0.7 | 3 | −22 / −56 / −27 |
+  | probe-house-first | a house in round 1 and a second by round 4 | −180.7 | −244.8 to −116.6 | 0 | +17 / −130 / −68 |
+
+  - **Rebels** plays exactly code-planner-fish's game until round 21 (the margin over
+    rounds 1–20 is 0 in every game), so the whole +45 is the rebels: about 11 sent a
+    game, ending with 138 gold unspent instead of about 440. That is roughly 4 points a
+    rebel, from gold that bought nothing. It is the first lever that uses the
+    opponent, and the first strategy of any kind, model or code, clearly ahead of
+    code-planner-fish.
+  - **House first** wins the opening by 17 and then loses 130 in the middle rounds:
+    its census ends at 1,592 against 1,358. The planner's factory-first opening was
+    right, and step H's 480 points lost in rounds 1–10 aren't there to be had by
+    building houses sooner.
+  - **Schools** hit their targets (9.5 at round 20) and held the census to 1,306, but
+    the schools cost more than the lower census saved, and 547 gold went unspent. Step
+    H's link between schools and winning was a correlation, not a lever.
+  - **Discount** is noise around zero: it plays a little differently in the middle
+    rounds but isn't better or worse. A fixed 0.97 isn't the calibration the
+    planner's 12% optimism needs.
+  - **probe-pt-raid** isn't in the table. In one check (seed 4900, left seat) it sank 10
+    of the opponent's 12 boats and still lost 2,491 to 2,528, since the raid costs its
+    own fishing; from the right seat it never launched, because its own fishing boat
+    keeps the harbour occupied. It needs that fixed before a full series.
+  - code-planner-fish's own score swings with its opponent (mean 2,214 to 2,394 on the
+    same seeds): fish, pirates and clouds play out differently once the two islands
+    differ, so the seat-paired, per-seed comparison is the one to trust, at about ±25
+    to ±110 a game for 20 games.
+
+  So there is something to learn toward, but not where step H pointed. The planner's
+  own economy is close to the best these levers find; the edge is in what it never
+  does, using its gold against the opponent. That sets what the strategy ledger
+  should try first in step S: when to start rebels, how many and what to keep back,
+  the PT raid once it works from both seats, and both of them against opponents that
+  aren't code-planner-fish (step G), since the user won't leave gold idle.
