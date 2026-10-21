@@ -701,6 +701,61 @@ both and says which is which.
   already going; and there are only 36 thirty-round games, so the long-game lessons
   rest on small samples.
 
+### strategy-memory and claude-strategy-memory
+
+**Step S's agents (PLAN.md §12): code-planner-fish carries out a strategy, chosen at
+rounds 1, 11 and 21 from a small menu, and a strategy ledger remembers what each choice
+was worth. The code version chooses by Thompson sampling; the Claude version asks
+Claude, with the same memory in front of it.**
+
+```mermaid
+flowchart TD
+    A["Decision point: rounds 1, 11, 21"] --> B["The situation, as seen on the screen:<br/>totals, gold, census, schools and houses<br/>on both islands, rebels, the opponent's fishing"]
+    B --> C["Look-ahead: the simulator's cost of each<br/>economy arm against the planner's own plan"]
+    C --> D["Strategy ledger: each arm's past value<br/>at this point, by seat"]
+    D --> E{Chooser}
+    E -- strategy-memory --> F["Thompson sampling: a normal posterior per arm<br/>(look-ahead as a one-game prior), sample, take the best"]
+    E -- claude-strategy-memory --> G["Claude reads the menu, ledger, calibration,<br/>past opponents and this game, and picks an arm"]
+    F --> H["Executor (code-planner-fish) plays the arm<br/>every round until the next point"]
+    G --> H
+    H --> I["After the game: each choice's value =<br/>my points from that point on − the opponent's"]
+    I --> J["ledger.jsonl, plus fishing calibration<br/>(rounds.jsonl) and what the opponent did"]
+```
+
+| Point | Arms |
+|---|---|
+| **Round 1** | `planner` (code-planner-fish's plan), `house-first`, `schools` (3 by round 10), `discount` (later rounds ×0.97 a round) |
+| **Round 11** | `planner`, `schools` (9 by round 20), `pt-raid`, `rebels` (3 a round beyond a reserve of 60) |
+| **Round 21** | `planner`, `rebels-3`, `rebels-5` (reserve 30), `pt-raid`, `rebels-3+pt-raid`; the economy chosen at round 11 carries on |
+
+- **Why a menu:** §11's agents were asked to second-guess the planner every round, and
+  mostly followed it or lost by departing. Here the planner does the arithmetic and
+  the choice is the one thing it can't make: which strategy to play. The arms are
+  step P's levers, and the descriptions say what each does, not how it did in P, so
+  what is known about them has to come from the agent's own games.
+- **What a choice is worth:** the margin over the rest of the game from that point,
+  so a round-21 choice is judged on rounds 21–30 only (much less noisy than the
+  whole game), and an early choice carries what it set up.
+- **The executor** is the probes' code in one class (`StrategyPlayer`): the economy
+  levers change what the planner may buy this round; rebels go with gold beyond the
+  reserve after the purchases; the PT raid sets aside 40 gold for a PT boat while the
+  opponent has a fishing boat, then hunts it instead of fishing.
+- **Calibration:** it plans with its own measured fishing gold (as
+  code-planner-fish-memory does), and records its forecast at each point against the
+  final total, which Claude is shown.
+- **Opponents in general:** each game records what the opponent visibly did (rounds it
+  fished, gold left idle at rounds 20 and 30, whether it used a PT boat). Claude sees
+  the averages and this game so far; the code chooser doesn't use them yet.
+- **Frozen checkpoints:** `UTOPIA_MEMORY_FROZEN=1` reads memory and never writes it,
+  and the code chooser takes the best posterior mean instead of sampling. That is how
+  step C evaluates a checkpoint.
+- **Cost:** strategy-memory none; claude-strategy-memory three calls a game, about
+  $0.003 with Haiku 5.5. The calls block, so play it in lockstep.
+- **Files:** `agents/strategy.py`; memory in `agent_memory/<spec>/` (`ledger.jsonl`,
+  `rounds.jsonl`, `games.jsonl`).
+- **Weakness:** a menu of eleven arms is what it can learn, no more; the code chooser
+  ignores the opponent; the Claude chooser's calls would stall a realtime game.
+
 ## 4. Side by side
 
 | | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | code-planner-fish | haiku | haiku-memory | haiku-memory-2 | haiku-memory-3 | haiku-memory-4 |
