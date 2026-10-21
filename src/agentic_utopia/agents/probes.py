@@ -23,6 +23,7 @@ Everything else is code-planner-fish's: the same simulator, the same fishing.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from ..motor.commands import Anchor, BuyRebels, ChaseBoat, Launch, TakeBoat
 from ..game.rules import COSTS
@@ -143,15 +144,48 @@ class LateRebels(FishingPlanner):
         return BuyRebels(obs.side)
 
 
+class EarlyRebels(LateRebels):
+    """probe-rebels from round 15 (rebels sweep)."""
+
+    name = "probe-rebels-r15"
+    FROM_ROUND = 15
+
+
+class HeavyRebels(LateRebels):
+    """probe-rebels with up to 5 a round (rebels sweep)."""
+
+    name = "probe-rebels-x5"
+    PER_ROUND = 5
+
+
+class EarlyHeavyRebels(LateRebels):
+    """probe-rebels from round 15, up to 5 a round, keeping 30 gold (rebels sweep)."""
+
+    name = "probe-rebels-r15x5"
+    FROM_ROUND = 15
+    PER_ROUND = 5
+    RESERVE = 30
+
+
 class PTRaid(FishingPlanner):
     """code-planner-fish with a PT boat: after its purchases each round it takes the PT
     boat out and hunts the opponent's fishing boat until 4 s before the round ends,
-    instead of fishing. It buys the PT boat (40) once it has RESERVE gold beyond it and
-    its harbour is free, and fishes in any round with nothing to hunt."""
+    instead of fishing. While it has no PT boat and there is prey, it plans with the PT
+    boat's 40 gold set aside, then launches it after the purchases (code-planner-fish
+    spends nearly all its gold, so without the set-aside the raid rarely starts before
+    the opponent stops buying boats). It fishes in any round with nothing to hunt."""
 
     name = "probe-pt-raid"
-    RESERVE = 25
+    RESERVE = 0
     FROM_ROUND = 2
+
+    def plan(self, sim, rounds_left, depth, obs):
+        wants_pt = (obs.round >= self.FROM_ROUND and self._prey(obs)
+                    and not any(b.owner == obs.side and b.kind == "pt_boat" for b in obs.state.boats))
+        if wants_pt and sim.gold >= COSTS["pt_boat"]:
+            items, total = super().plan(replace(sim, gold=sim.gold - COSTS["pt_boat"]), rounds_left, depth, obs)
+            return items, total
+        return super().plan(sim, rounds_left, depth, obs)
 
     def reset(self, side, rounds, seconds, seed=0):
         super().reset(side, rounds, seconds, seed)
@@ -182,7 +216,7 @@ class PTRaid(FishingPlanner):
         steering_pt = cur is not None and cur.kind == "pt_boat"
         if steering_pt:
             if self.raid_round == obs.round or not self._prey(obs):
-                return Anchor(side) if not self._prey(obs) else None
+                return Anchor(side)  # the raid is over, or nothing to hunt
             self.raid_round = obs.round
             budget, seen = max(0, (obs.timer - 4) * 60), [0]
 
