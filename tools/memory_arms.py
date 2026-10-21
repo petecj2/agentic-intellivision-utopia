@@ -75,8 +75,8 @@ def main() -> None:
         copies = arms[arm]
         margins = [m for c in copies for _, m in c]
         line = f"{arm:38} {len(margins):5d}  {ci(margins):>26}"
-        if arm != baseline and base:
-            gains = [m - base[k] for c in copies for k, m in c if k in base]
+        gains = [m - base[k] for c in copies for k, m in c if k in base]
+        if arm != baseline and gains:  # an arm on other seeds has nothing to pair with
             early = [m - base[k] for c in copies for k, m in c[: len(c) // 2] if k in base]
             late = [m - base[k] for c in copies for k, m in c[len(c) // 2:] if k in base]
             line += f"  {ci(gains):>26}  {sum(g > 0 for g in gains):2d}/{len(gains):<3d}"
@@ -85,7 +85,7 @@ def main() -> None:
             else:
                 line += f"  {st.mean(early):+9.1f}  {st.mean(late):+10.1f}"
         print(line)
-        if size and arm != baseline and base:
+        if size and arm != baseline and gains:
             for n, c in enumerate(copies, 1):
                 print(f"{'  copy ' + str(n):38} {len(c):5d}  {'':26}  {'':26}  {'':5}  "
                       + fmt_blocks(block_means([c], base, size)))

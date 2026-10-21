@@ -1121,7 +1121,7 @@ clearly. Memory that only relearns what the agent already knows adds nothing.
 | C2 | **Sonnet 5.5:** the same pair, ~40 games an arm, after one game to measure cost | ~$8–12 | ~1.5 h | after B |
 | D | **Long games:** the four arms of the first Haiku test (§11.1) at 30 × 60 s, 4 copies × 8 games an arm (seeds 800–875), against code-planner-fish | ~$2–3 | ~2½–3 h at 8 games at once | **done** (2026-10-20, $2.36; §11.1) |
 | **L** | **Long learning curve:** haiku-memory-4 alone, 8 copies × 16 games in a row at 30 × 60 s; does its margin against code-planner-fish rise with games played? (below) | ~$2.30 | ~2½–3 h | **done** (2026-10-20, $3.10; §11.1) |
-| **B** | **Memory on another model:** claude-memory-2 with and without memory (`[]`), on Haiku 5.5 and on Sonnet 5.5, advised by code-planner, 4 copies × 16 games an arm at 10 × 30 s against code-planner-fish (seeds from 3000 + 100·(copy−1)); paired by seed and seat. Dry run: Sonnet $0.055 a game, 2 s a decision, departing from the advice in 75% of rounds | ~$9–10 | ~2 h | **running** (2026-10-20 18:40) |
+| **B** | **Memory on another model:** claude-memory-2 with and without memory (`[]`), on Haiku 5.5 and on Sonnet 5.5, advised by code-planner, 4 copies × 16 games an arm at 10 × 30 s against code-planner-fish (seeds from 3000 + 100·(copy−1)); paired by seed and seat. Dry run: Sonnet $0.055 a game, 2 s a decision, departing from the advice in 75% of rounds | ~$9–10 | ~2 h | **done** (2026-10-20, $3.21, 40 min; §11.1) |
 | 3 | Why long games flip | none | — | started (§7.12): schools, population, pirates |
 | 4 | Adversarial play: PT boats, harbour blocking, smarter rebels | some | — | after the memory result |
 | 5 | haiku-memory-3 retrieval with numeric filters | small | — | open |
@@ -1394,6 +1394,28 @@ Done, with tests (173 pass), no API spend:
   own rule. Its rules were rewritten after every game, but advised by
   code-planner-fish it keeps playing the advisor's build: memory changed what it
   knows more than what it does.
+
+- **Memory on another model (step B, 2026-10-20): Sonnet 5.5 did worse than Haiku 5.5,
+  and memory helped neither clearly.** claude-memory-2 (haiku-memory-2 on any Claude
+  model) with and without memory, on Haiku and Sonnet, advised by code-planner, 4
+  copies × 16 games an arm at 10 × 30 s against code-planner-fish, all paired by seed
+  and seat (`tools/memory_arms.py "20261020-1[89]" <baseline>`). $3.21 (Sonnet $0.03 a
+  game without memory, $0.06 with; Haiku $0.005), no fallbacks, no errors.
+
+  | Arm | Margin vs code-planner-fish | Rounds fished | Boats | Departs from the advice |
+  |---|---|---|---|---|
+  | Haiku, no memory | +3.9 (−9.3 to +17.1) | 81% | 1.8 | 35% |
+  | Haiku, memory | −1.6 | 81% | 1.6 | 40% |
+  | Sonnet, no memory | −16.6 (−30.3 to −2.9) | 34% | 1.0 | 52% |
+  | Sonnet, memory | −12.3 | 52% | 1.0 | 39% |
+
+  Paired: memory on Haiku −5.5 (−17.3 to +6.2); memory on Sonnet +4.3 (−9.5 to +18.1);
+  Haiku over Sonnet +20.5 without memory (+3.7 to +37.3, the one clear result) and
+  +10.7 with it (−6.0 to +27.5). No learning curve in any arm (blocks of 8 games).
+  Sonnet's deficit is fishing, the edge that decides these games: without memory it
+  fished a third of the rounds, Haiku four in five. Memory's facts (fishing gold a
+  round) moved Sonnet to half the rounds and closed about a fifth of the gap, the one
+  place memory visibly changed a decision.
 
 Not done: the strategist classes are still named after Haiku (the model is now a
 client, so this is naming, not function); a Sonnet run needs only the model name.
