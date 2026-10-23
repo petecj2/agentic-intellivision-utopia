@@ -363,6 +363,10 @@ flowchart TD
   plays as code-planner-fish. Still deterministic. It exists because code-planner-fish
   rebuys a sunk boat every round, which probe-pt-raid exploits for +599 a game
   (PLAN.md §12.1), and a person wouldn't; it is the first opponent for step G.
+- **code-planner-fish-noisy** is code-planner-fish-wary that doesn't always find the best
+  plan: in 30% of rounds it buys one of its 5 next-best sets instead, at random (seeded
+  by the match seed and side, so a game replays). A stand-in for an opponent who plays
+  well but not exactly; step G evaluates against it, never trains on it.
 - **code-planner-fish-memory** is the same agent learning its fishing numbers (gold a
   second, seconds out, boats lost) from its own past games, kept in
   `agent_memory/code-planner-fish-memory/`: memory with no model (PLAN.md §11.1).

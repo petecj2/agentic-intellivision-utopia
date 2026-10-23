@@ -203,7 +203,7 @@ def _register_more() -> None:
     from .haiku_memory2 import ClaudeMemory2, HaikuMemory2, HaikuMemory2FishAdvisor
     from .haiku_memory3 import HaikuMemory3, HaikuMemory3a
     from .haiku_memory4 import HaikuMemory4
-    from .planner import FishingPlanner, Planner, WaryFishingPlanner
+    from .planner import FishingPlanner, NoisyWaryPlanner, Planner, WaryFishingPlanner
     from .planner_memory import FishingPlannerMemory
     from .probes import (Discounted, EarlyHeavyRebels, EarlyRebels, HeavyRebels, HouseFirst, LateRebels, PTRaid,
                          SchoolsFirst)
@@ -211,6 +211,7 @@ def _register_more() -> None:
     REGISTRY[Planner.name] = Planner
     REGISTRY[FishingPlanner.name] = FishingPlanner
     REGISTRY[WaryFishingPlanner.name] = WaryFishingPlanner
+    REGISTRY[NoisyWaryPlanner.name] = NoisyWaryPlanner
     REGISTRY[FishingPlannerMemory.name] = FishingPlannerMemory
     REGISTRY[HaikuStrategist.name] = HaikuStrategist
     REGISTRY[HaikuMemory.name] = HaikuMemory

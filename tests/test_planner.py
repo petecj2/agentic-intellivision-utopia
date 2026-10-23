@@ -182,3 +182,22 @@ def test_the_wary_planner_buys_no_boat_while_a_pt_boat_is_out():
     raided = Observation(0, "L", 1, 30, 60, 55, state(boats=[Boat("R", "pt_boat", 2, 10)]))
     assert a.plan(s, 30, 1, calm)[0] == plain
     assert "fishing_boat" not in a.plan(s, 30, 1, raided)[0]
+
+
+def test_the_noisy_planner_sometimes_buys_a_next_best_set_and_replays_by_seed():
+    from agentic_utopia.agents.base import Observation
+    from test_agents import state
+    s = P.Sim(gold=100, pop=1000, fish_gold=P.fish_gold_for(60))
+    best, _ = P.plan_round(s, 30)
+    ranked = P.ranked_sets(s, 30)
+    assert ranked[0][0] == best
+    obs = Observation(0, "L", 1, 30, 60, 55, state())
+
+    def plans(seed):
+        a = P.NoisyWaryPlanner()
+        a.reset("L", 30, 60, seed=seed)
+        return [a.plan(s, 30, 1, obs)[0] for _ in range(20)]
+    first = plans(4000)
+    assert first == plans(4000)
+    assert best in first and any(p != best for p in first)
+    assert all(p in [r[0] for r in ranked[:6]] for p in first)

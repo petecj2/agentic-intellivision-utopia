@@ -1500,7 +1500,7 @@ the curve.
 | **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **done** (§12.1): only late rebels, +45 |
 | **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **done** (§12.1) |
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **done** (§12.1): learns, +31 → +258 (code) and +144 → +412 (Haiku); against the wary opponent −1 and +82 |
-| **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | **next** |
+| **G** | **Generalisation:** train on a mix of opponents (code-planner-fish, code-planner-fish-wary, greedy), 2 copies per chooser, 48 games; evaluate frozen checkpoints against the wary opponent and two it never trained on (code-planner, code-planner-fish-noisy); then against the user in the live window | under $1 with Haiku; ~12–16 h | **running** (§12.1) |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
 strategy already beats code-planner-fish by a wide margin, there is room for a learner
@@ -1690,4 +1690,18 @@ Budget: about $9.50 of Anthropic credit left after step B2.
   - **Next (G):** train against code-planner-fish-wary (and a mix of opponents), so
     the ledger values strategies that don't rely on the rebuy habit; the opponent
     record (does it rebuy, does it flee) should decide whether to raid.
+
+- **Step G set up (2026-10-22).** `tools/step_g.py`, as step C's driver but each copy
+  trains on code-planner-fish, code-planner-fish-wary and greedy in turn (one seed, both
+  seats, each), so the ledger holds opponents that answer a raid and ones that don't,
+  and anything learned has to work beyond the rebuy habit. 2 copies per chooser from an
+  empty memory, 48 games each (seeds 21000 + 1000 k, 5 apart). Checkpoints at 12, 24
+  and 48 games, frozen, on seeds 4000–4035 × both seats: all against the wary opponent;
+  0 and 48 also against code-planner and **code-planner-fish-noisy** (new: the wary
+  planner buying one of its 5 next-best sets in 30% of rounds), neither seen in
+  training. The report also gives training margins by opponent, first half against
+  second. Results are reported per opponent, since code-planner-fish in the mix keeps
+  the raid paying there. Agent Engine as the ledger's store waits for G: once the
+  ledger holds several opponents, a finished G ledger can be loaded into it and
+  evaluated frozen against the file version on the same memory.
 

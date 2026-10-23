@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import random
 from dataclasses import dataclass, replace
 
 from ..game.economy import FLAT_INCOME, MAX_POPULATION
@@ -376,3 +377,40 @@ class WaryFishingPlanner(FishingPlanner):
         if not self.threatened(obs):
             return super().plan(sim, rounds_left, depth, obs)
         return plan_round_without(sim, rounds_left, "fishing_boat", depth=depth)
+
+
+def ranked_sets(s: Sim, rounds_left: int, depth: int = 1, without: str | None = None) -> list[tuple[tuple[str, ...], int]]:
+    """Every affordable set (none with ``without``) and its simulated total, best first,
+    in plan_round's order (ties: fewer purchases, then cheaper)."""
+    scored = []
+    for items in candidate_sets(s):
+        if without is not None and without in items:
+            continue
+        t = buy(s, list(items))
+        if t is not None:
+            total = rollout(t, rounds_left, depth)
+            scored.append(((total, -len(items), -sum(COSTS[i] for i in items)), items, total))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [(items, total) for _, items, total in scored]
+
+
+class NoisyWaryPlanner(WaryFishingPlanner):
+    """code-planner-fish-wary that doesn't always find the best plan (PLAN.md section 12,
+    step G): in a NOISE share of rounds it buys one of its TOP next-best sets instead,
+    at random. A stand-in for an opponent who plays well but not exactly, and isn't the
+    same game twice. Its dice are seeded from the match seed and its side, so a game
+    replays."""
+
+    name = "code-planner-fish-noisy"
+    NOISE = 0.3
+    TOP = 5
+
+    def reset(self, side, rounds, seconds, seed=0):
+        super().reset(side, rounds, seconds, seed)
+        self.rng = random.Random(f"{seed}-{side}-noisy")
+
+    def plan(self, sim: Sim, rounds_left: int, depth: int, obs: Observation) -> tuple[tuple[str, ...], int]:
+        if self.rng.random() >= self.NOISE:
+            return super().plan(sim, rounds_left, depth, obs)
+        ranked = ranked_sets(sim, rounds_left, depth, "fishing_boat" if self.threatened(obs) else None)
+        return self.rng.choice(ranked[1:self.TOP + 1] or ranked)
