@@ -1500,7 +1500,7 @@ the curve.
 | **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **done** (§12.1): only late rebels, +45 |
 | **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **done** (§12.1) |
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **done** (§12.1): learns, +31 → +258 (code) and +144 → +412 (Haiku); against the wary opponent −1 and +82 |
-| **G** | **Generalisation:** train on a mix of opponents (code-planner-fish, code-planner-fish-wary, greedy), 2 copies per chooser, 48 games; evaluate frozen checkpoints against the wary opponent and two it never trained on (code-planner, code-planner-fish-noisy); then against the user in the live window | under $1 with Haiku; ~12–16 h | **running** (§12.1) |
+| **G** | **Generalisation:** train on a mix of opponents (code-planner-fish, code-planner-fish-wary, greedy), 2 copies per chooser, 48 games; evaluate frozen checkpoints against the wary opponent and two it never trained on (code-planner, code-planner-fish-noisy); then against the user in the live window | under $1 with Haiku; 26 h | **done** (§12.1): doesn't carry over to the wary opponent; the code chooser improves against the noisy one (+130 over its empty memory) |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
 strategy already beats code-planner-fish by a wide margin, there is room for a learner
@@ -1704,4 +1704,45 @@ Budget: about $9.50 of Anthropic credit left after step B2.
   the raid paying there. Agent Engine as the ledger's store waits for G: once the
   ledger holds several opponents, a finished G ledger can be loaded into it and
   evaluated frozen against the file version on the same memory.
+
+- **Step G done (2026-10-23, 13:39; 26 hours).** Seat-paired margin, 95% interval, 2
+  copies per chooser pooled (empty memory: one); the change is checkpoint 48 against
+  the empty memory, paired by seed:
+
+  | Opponent | Chooser | ck0 | ck12 | ck24 | ck48 | ck48 − ck0 |
+  |---|---|---|---|---|---|---|
+  | code-planner-fish-wary (trained on) | code | +31 | +15 | −5 | −19 (−101 to +62) | −51 (−148 to +47) |
+  | | Haiku | +6 | +52 | −57 | −106 (−215 to +3) | −112 (−317 to +93) |
+  | code-planner (never trained on) | code | +107 | | | +192 (+111 to +273) | +85 (−55 to +226) |
+  | | Haiku | +129 | | | +114 (+64 to +165) | −14 (−148 to +119) |
+  | code-planner-fish-noisy (never trained on) | code | +73 | | | +203 (+94 to +312) | **+130 (+16 to +244)** |
+  | | Haiku | +114 | | | +38 (−50 to +127) | −76 (−198 to +46) |
+
+  Training margins, first 24 games against last 24: against code-planner-fish +149 →
+  −4 (code), +212 → +58 (Haiku); against the wary one −85 → +25, −160 → −16; against
+  greedy +301 → +485, +338 → +494.
+
+  - **No curve against the opponent that answers the raid.** Both choosers end at or
+    below their empty memory against code-planner-fish-wary. One code copy's 12-game
+    checkpoint (schools, rebels, rebels-3: +135 on its own) looked like a strategy
+    that beats it, but the next checkpoints moved away from it.
+  - **The code chooser learned something that carries to an opponent it never saw:**
+    +130 over its empty memory against code-planner-fish-noisy, clear of zero, and
+    +85 against code-planner (not clear). At 48 games it plays planner at round 11
+    and rebels late, with a discount or planner opening: no raid, the late-rebels lever
+    step P found, which works on any opponent that doesn't answer rebels.
+  - **The Haiku chooser didn't.** It kept raiding at round 11 in half its games, which
+    costs against both wary opponents and pays against code-planner-fish and
+    code-planner; it ends below its empty memory on all three.
+  - **Why:** the ledger pools every opponent. The code chooser can only learn the arm
+    best on average over the mix; Haiku sees opponent averages but no ledger per
+    opponent, so the raid's big wins against code-planner-fish keep it on the menu.
+    Training's falling margin against code-planner-fish (the raid being given up) and
+    rising one against the wary opponent are that average moving.
+  - **So memory helps when what it learns is the same for every opponent, and doesn't
+    yet adapt to who it is playing.** The next step is a ledger conditioned on the
+    opponent: what this opponent visibly does (fishes after a sinking, flees a PT boat,
+    answers rebels), from earlier games against it and from this game so far, chosen
+    per decision. That is the tagged retrieval Agent Engine's custom memory does, so
+    that test now has something to choose between.
 
