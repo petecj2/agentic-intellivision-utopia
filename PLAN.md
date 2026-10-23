@@ -1499,8 +1499,8 @@ the curve.
 | **H** | **Headroom:** where code-planner-fish loses points at 30 × 60 s, from the games already logged: pirates and boats lost, rounds it saved, rounds under 100, census against schools, its forecast against the result | none | **done** (§12.1) |
 | **P** | **Lever probes:** hard-coded strategies against code-planner-fish, no model: a PT-boat raid on its harbour, timed rebels, schools first, two-boat insurance, others H points to. Does any strategy beat it, and by how much? If none does, there is nothing to learn toward | none | **done** (§12.1): only late rebels, +45 |
 | **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **done** (§12.1) |
-| **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **next**, waiting on funds |
-| **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | after C |
+| **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **done** (§12.1): learns, +31 → +258 (code) and +144 → +412 (Haiku); against the wary opponent −1 and +82 |
+| **G** | **Generalisation:** the frozen memory against opponents it never trained on (greedy, code-planner, code-planner-fish with random noise in its choices), then against the user in the live window | small | **next** |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
 strategy already beats code-planner-fish by a wide margin, there is room for a learner
@@ -1659,3 +1659,35 @@ Budget: about $9.50 of Anthropic credit left after step B2.
   Claude is told evaluation games aren't remembered, so it shouldn't explore. A dry
   run (2 training games, every kind of evaluation) went end to end first. The report
   is `runs/curve-c-20261021/report.txt`.
+
+- **Step C done (2026-10-22, 19:59; about 30 hours, about $0.40 of Haiku).** Frozen
+  checkpoints, 8 seeds × both seats each, 30 × 60 s, seat-paired margin with 95%
+  interval, pooled over 4 copies (ck0 is one empty memory):
+
+  | Against code-planner-fish | ck0 | ck8 | ck16 | ck32 | ck64 |
+  |---|---|---|---|---|---|
+  | strategy-memory (code) | +31 (−52 to +114) | +112 (+7 to +216) | +187 (+115 to +259) | +231 (+122 to +339) | **+258** (+143 to +372), 51/64 |
+  | claude-strategy-memory (Haiku) | +144 (+2 to +286) | +331 (+194 to +467) | +289 (+180 to +398) | +307 (+161 to +453) | **+412** (+284 to +541), 53/64 |
+
+  | Against code-planner-fish-wary | ck0 | ck64 |
+  |---|---|---|
+  | strategy-memory | +31 (−52 to +114) | −1 (−76 to +74), 34/64 |
+  | claude-strategy-memory | +24 (−107 to +154) | +82 (−15 to +179), 38/64 |
+
+  - **There is a learning curve, and it beats code-planner-fish:** both arms are clear
+    of zero from 8 games on. The code arm climbs steadily; Haiku starts higher (with
+    an empty memory it already tries rebels+PT raid at round 21) and its choices are
+    fixed from ck8 on, so its rise from ck8 to ck64 is within noise.
+  - **What was learned is the exploit.** At ck64 every copy of both arms raids at
+    round 11 or 21 (7 of 8 at both), the arm step P found worth +599 against a
+    code-planner-fish that rebuys sunk boats. The openings differ by copy (code:
+    planner ×3, discount ×1; Haiku: discount ×2, schools ×2).
+  - **Against an opponent that answers the raid it mostly doesn't carry over.** The
+    code arm is back to 0; Haiku's +82 is the best result against the wary opponent so
+    far but its interval includes zero, and it rests on two copies (discount opening,
+    +128 each; the schools copies +11 and +59). The memory never saw a wary opponent,
+    and the code chooser ignores the opponent by design.
+  - **Next (G):** train against code-planner-fish-wary (and a mix of opponents), so
+    the ledger values strategies that don't rely on the rebuy habit; the opponent
+    record (does it rebuy, does it flee) should decide whether to raid.
+
