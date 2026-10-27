@@ -363,7 +363,7 @@ class StrategyMemory(StrategyPlayer, FishingPlannerMemory):
 STRATEGIST_PROMPT = """You are the strategist for one island in Intellivision Utopia, a two-player \
 island-economy game, playing 30 rounds of 60 seconds. Each round scores up to 100: housing, food \
 and GDP (each up to 30, divided by the population in hundreds) plus 1 a school or hospital. Gold \
-buys buildings, boats, rebels (15 gold: they land on the opponent's island and stir unrest there) \
+buys buildings, boats, rebels (30 gold: they land on the opponent's island and stir unrest there) \
 and PT boats (40 gold: they sink the opponent's fishing boats on contact). The higher final total \
 wins.
 

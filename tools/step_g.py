@@ -10,6 +10,11 @@ an empty memory. Checkpoints after 12, 24 and 48 games are frozen and evaluated 
 4000-4035 x both seats against code-planner-fish-wary (seen in training); checkpoint 0 and
 the last also against two opponents it never trained on: code-planner (no fishing) and
 code-planner-fish-noisy (wary, but buys a next-best plan in 30% of rounds).
+
+The opponent-ledger comparison (after step G) runs it with
+``G_ARMS=claude-strategy-memory,claude-strategy-memory-opp G_PREFIX=h``, under
+``uv run --extra agentengine`` with ``UV_NO_SYNC=1`` so the games it starts keep the
+Agent Engine SDK installed, and ``AGENTIC_MEMORY_BASE_URL`` at the local stack.
 """
 
 from __future__ import annotations
@@ -23,12 +28,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from curve import ARMS, ROOT, games, guarded, paired, record, series  # noqa: E402
+import curve  # noqa: E402
+from curve import ROOT, games, guarded, paired, record, series  # noqa: E402
 
 DRY = bool(os.environ.get("G_DRY"))
+#: The arms to train (G_ARMS, comma-separated) and the copies' folder prefix (G_PREFIX).
+ARMS = tuple(os.environ.get("G_ARMS", ",".join(curve.ARMS)).split(","))
 COPIES = 1 if DRY else 2
 CHECKPOINTS = (3,) if DRY else (12, 24, 48)
-PREFIX = "gdry" if DRY else "g"
+PREFIX = "gdry" if DRY else os.environ.get("G_PREFIX", "g")
 TRAIN_SEED = 20000            # copy k trains on seeds TRAIN_SEED + 1000 k, 5 apart
 TRAIN_OPPONENTS = ("code-planner-fish", "code-planner-fish-wary", "greedy")
 EVAL_SEED, EVAL_SEEDS = 4000, 1 if DRY else 8
