@@ -43,3 +43,13 @@ similarity, so it finds records for the same situation, not the same wording.
   `docker exec agentengine-memory-mongodb-1 mongosh --quiet mdb_memory_<project> --eval
   'db.decision_impact.deleteMany({user_id: "<scope>"})'`.
 
+## Custom memory type: strategy_ledger
+
+The opponent-conditioned strategy ledger of `claude-strategy-memory-opp`
+(src/agentic_utopia/agents/opponent_memory.py; AGENTS.md): one record per strategy
+decision, tagged `scope`, `point`, `arm`, `opponent`, `fishes`, `answers_raid`, `seat`,
+with the decision's value in `contextual_metadata`. Same workarounds as
+decision_impact (`user_id` in the body; local retrieval unscoped, so `scope` is also a
+tag and is always filtered on). Added 2026-10-27 with `dev stop` and `dev up
+--headless`: the oe port is now 55006, and decision_impact's 121 records survived.
+

@@ -311,8 +311,8 @@ class StrategyMemory(StrategyPlayer, FishingPlannerMemory):
     def _decide(self, obs, sim, rounds_left, depth) -> None:
         sit = situation(obs)
         ahead = look_ahead(obs, sim, rounds_left, depth)
-        stats = arm_stats(self.ledger, obs.round)
-        post = posterior(stats, ahead, pooled_sigma(self.ledger, obs.round))
+        stats, self.sigma = self.point_stats(obs)
+        post = posterior(stats, ahead, self.sigma)
         rng = random.Random(f"{self.seed}-{obs.side}-{len(self.ledger)}-{obs.round}")
         sampled = thompson(post, rng, greedy=frozen())
         arm, note = self.choose(obs, sit, ahead, stats, post, sampled)
@@ -324,6 +324,10 @@ class StrategyMemory(StrategyPlayer, FishingPlannerMemory):
              "start_total": obs.me.total_score, "start_opp_total": obs.opponent.total_score, **note}
         self.decisions.append(d)
         self.notes.append({"round": obs.round, "strategy": arm, "settings": asdict(st), **note})
+
+    def point_stats(self, obs) -> tuple[dict, float]:
+        """Each arm's ledger record at this decision point, and one game's spread."""
+        return arm_stats(self.ledger, obs.round), pooled_sigma(self.ledger, obs.round)
 
     def choose(self, obs, sit, ahead, stats, post, sampled) -> tuple[str, dict]:
         """The code chooser: the Thompson sample."""
@@ -410,7 +414,7 @@ class ClaudeStrategyMemory(StrategyMemory):
         return self._client
 
     def message(self, obs, sit, ahead, stats, post) -> str:
-        sigma = pooled_sigma(self.ledger, obs.round)
+        sigma = self.sigma
         lines = [f"DECISION POINT: round {obs.round} of {obs.rounds_total}. Games in your memory: {len(self.ledger)}.",
                  *(["This game is an evaluation: nothing from it will be remembered, so don't explore; choose "
                     "the arm you believe is best."] if frozen() else []),

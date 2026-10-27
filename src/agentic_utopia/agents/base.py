@@ -55,6 +55,9 @@ class Agent:
     """Base class. Subclasses set ``name`` and implement ``act``."""
 
     name = "agent"
+    #: The other seat's agent name, set by the match before play: who it is playing, as a
+    #: person knows who sits across (claude-strategy-memory-opp uses it). None if unknown.
+    opponent_name: str | None = None
 
     def reset(self, side: str, rounds: int, seconds: int, seed: int = 0) -> None:
         self.side, self.rounds, self.seconds, self.seed = side, rounds, seconds, seed

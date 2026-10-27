@@ -766,6 +766,52 @@ flowchart TD
 - **Weakness:** a menu of eleven arms is what it can learn, no more; the code chooser
   ignores the opponent; the Claude chooser's calls would stall a realtime game.
 
+### claude-strategy-memory-opp
+
+**claude-strategy-memory with its strategy ledger in Agent Engine, split by what the
+opponent does: at each decision point Claude sees what each arm was worth against
+opponents like this one, beside the every-opponent ledger.** Built after step G, whose
+pooled ledger kept the PT raid on the menu against opponents that answer it (PLAN.md §12.1).
+
+```mermaid
+flowchart TD
+    A["Decision point: rounds 1, 11, 21"] --> B["The opponent's profile: who it is,<br/>whether it fishes, whether it answers a raid<br/>(this game so far, else earlier games against it)"]
+    B --> C["Agent Engine strategy_ledger: exact tags,<br/>most specific first: this opponent and its traits,<br/>the traits alone, fishing alone, every opponent"]
+    C --> D{"At least 6 decisions<br/>at this level?"}
+    D -- no --> C
+    D -- yes --> E["Claude: the menu with that level's ledger,<br/>the every-opponent ledger for comparison,<br/>the profile, look-ahead, calibration"]
+    E --> F["Executor plays the arm (as claude-strategy-memory)"]
+    F --> G["After the game: each decision saved to Agent Engine<br/>and ledger.jsonl, tagged with the whole game's profile"]
+```
+
+| Trait (tag) | Values | Seen as |
+|---|---|---|
+| `opponent` | its name | who sits across: a person knows who they're playing (`Agent.opponent_name`) |
+| `fishes` | yes, no | out in a fishing boat in at least half the rounds |
+| `answers_raid` | yes, no, untested | while my PT boat is on the water: its gold falls by exactly 25 (a fishing boat, the only thing at that price) = no; 3 rounds of it without = yes |
+
+- **Why the traits and not just the name:** against an opponent it has played, the name
+  finds its games; against one it never has, the traits find opponents that behave
+  alike (code-planner-fish-noisy answers a raid as the wary planner does; code-planner
+  doesn't fish, so there's nothing to raid).
+- **The store:** custom type `strategy_ledger` (agentengine-memory/project-config.yaml),
+  one record per decision, tags `scope` (the memory folder: exact isolation, since local
+  retrieval isn't scoped by user), `point`, `arm`, `opponent`, `fishes`,
+  `answers_raid`, `seat`; the value and game number in its metadata. Retrieval takes
+  every record matching the tags (up to 100), so ranking by similarity plays no part:
+  Agent Engine is the store and the exact filter. `UTOPIA_LEDGER_BACKEND=file` reads
+  the same records from `ledger.jsonl` with the same filters, which chooses the same
+  records.
+- **Checkpoints:** `scope.txt` in the folder names the training scope, and a frozen
+  copy reads only the games its own `ledger.jsonl` holds.
+- **If Agent Engine is down** it uses the pooled ledger from the file and notes it.
+- **Run it with** the local stack up (agentengine-memory/README.md) and
+  `AGENTIC_MEMORY_BASE_URL=http://localhost:<oe port> uv run --extra agentengine ...`.
+- **Cost:** as claude-strategy-memory, about $0.003 a game with Haiku 5.5.
+- **Weakness:** the traits are what its own play reveals: answers_raid stays untested
+  against an opponent it never raids, and fishing tells nothing at round 1, so the
+  first decision rests on the name alone.
+
 ## 4. Side by side
 
 | | idle | random-buyer | fixed-build-order | fisher | greedy | code-planner | code-planner-fish | haiku | haiku-memory | haiku-memory-2 | haiku-memory-3 | haiku-memory-4 |

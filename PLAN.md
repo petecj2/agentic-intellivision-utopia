@@ -1746,3 +1746,22 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     per decision. That is the tagged retrieval Agent Engine's custom memory does, so
     that test now has something to choose between.
 
+- **Opponent-conditioned ledger built (2026-10-27): claude-strategy-memory-opp.**
+  claude-strategy-memory with its ledger in Agent Engine as a custom type,
+  `strategy_ledger`, each decision tagged with what the opponent visibly did: its name
+  (who sits across), whether it fishes (judged before my first PT boat, since a raid
+  sinks its boat), and whether it answers a raid (bought a fishing boat while my PT boat
+  was out, seen as its gold falling by exactly 25, or not in 3 rounds of it). At each
+  decision point the profile is this game's so far, else earlier games against the same
+  opponent; retrieval by exact tags goes from this opponent and its traits down to every
+  opponent, and Claude weighs the first level with 6 or more decisions, beside the
+  every-opponent ledger. Agent Engine is the store and the filter only: the agent takes
+  every matching record, so the file backend (`UTOPIA_LEDGER_BACKEND=file`) chooses the
+  same ones. Smoke games (one seed, both seats, against code-planner-fish-wary, empty
+  memory): both lost (−397 a game, exploring with nothing in memory), every decision was
+  saved and the second game read the first's back by tag. It found one bug: the wary
+  opponent was recorded as not fishing because my raid had sunk its boat, fixed by
+  judging fishing before the raid. Cost $0.002 for the two games. To find out whether
+  it helps: train it on step G's mix and compare it with G's claude-strategy-memory on
+  G's evaluation seeds.
+

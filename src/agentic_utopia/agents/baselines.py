@@ -224,8 +224,9 @@ def _register_more() -> None:
     REGISTRY[HaikuMemory4.name] = HaikuMemory4
     for probe in (HouseFirst, SchoolsFirst, Discounted, LateRebels, EarlyRebels, HeavyRebels, EarlyHeavyRebels, PTRaid):
         REGISTRY[probe.name] = probe
+    from .opponent_memory import ClaudeOpponentMemory
     from .strategy import ClaudeStrategyMemory, StrategyMemory
-    for cls in (StrategyMemory, ClaudeStrategyMemory):
+    for cls in (StrategyMemory, ClaudeStrategyMemory, ClaudeOpponentMemory):
         REGISTRY[cls.name] = cls
 
 

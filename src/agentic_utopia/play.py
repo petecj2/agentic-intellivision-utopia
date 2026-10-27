@@ -91,6 +91,7 @@ def run_match(server: BridgeServer, left: Agent, right: Agent, *, rounds: int, s
     agents = {"L": left, "R": right}
     for side, agent in agents.items():
         agent.reset(side, rounds, seconds, seed)
+        agent.opponent_name = agents["R" if side == "L" else "L"].name
     result = MatchResult({s: a.name for s, a in agents.items()}, rounds, seconds, seed)
     result.commands = {s: {"succeeded": 0, "failed": 0} for s in agents}
     result.view = view

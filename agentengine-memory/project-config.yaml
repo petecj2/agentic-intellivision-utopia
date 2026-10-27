@@ -69,3 +69,16 @@ memory:
         - name: choice          # what was done, e.g. housing, school, skip_schools
         - name: source          # planner | llm | other: whose games it came from
 
+    # Opponent-conditioned strategy ledger (PLAN.md section 12, after step G): one record
+    # per decision a strategy agent made, what it was worth, and what the opponent visibly
+    # did, so the agent retrieves the decisions made against opponents like this one.
+    - name: strategy_ledger
+      collection: strategy_ledger
+      tags:
+        - name: scope           # the agent's memory folder (copy and checkpoint): exact isolation
+        - name: point           # decision round: 1 | 11 | 21
+        - name: arm             # the arm chosen
+        - name: opponent        # who it played (as a player knows who sits across)
+        - name: fishes          # yes | no: the opponent fished in at least half the rounds
+        - name: answers_raid    # yes | no | untested: stopped fishing while my PT boat was out
+        - name: seat            # left | right

@@ -113,3 +113,83 @@ def test_each_strategy_agent_keeps_its_own_folder(monkeypatch):
     monkeypatch.setenv("UTOPIA_MEMORY_COPY", "3")
     assert S.StrategyMemory().memory_dir.name == "strategy-memory-copy3"
     assert S.ClaudeStrategyMemory(client=Client()).memory_dir.name == "claude-strategy-memory-copy3"
+
+
+# -- the opponent-conditioned ledger (agents/opponent_memory.py) --
+
+from agentic_utopia.agents import opponent_memory as O  # noqa: E402
+
+
+def opp_game(n, arm, value, opponent, fishes="yes", raid="untested", seat="left", point=11):
+    return {"game": n, "seed": n, "seat": seat, "margin": value,
+            "decisions": [{"point": point, "arm": arm, "value": value, "situation": {"seat": seat}}],
+            "profile": {"opponent": opponent, "fishes": fishes, "answers_raid": raid}}
+
+
+def opp_agent(tmp_path, games, answer, opponent="code-planner-fish-wary", **kw):
+    (tmp_path / "ledger.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games))
+    c = Client(answer)
+    a = O.ClaudeOpponentMemory(memory_dir=tmp_path, client=c, store=O.FileLedger([r for g in games for r in O.records_of(g)]))
+    a.reset("L", 30, 60, seed=5)
+    a.opponent_name = opponent
+    return a, c
+
+
+def test_the_ledger_is_split_by_what_the_opponent_does(tmp_path):
+    games = ([opp_game(i, "pt-raid", 400, "code-planner-fish", raid="no") for i in range(1, 7)]
+             + [opp_game(i, "pt-raid", -150, "code-planner-fish-wary", raid="yes") for i in range(7, 13)]
+             + [opp_game(i, "rebels", 60, "code-planner-fish-wary", raid="yes") for i in range(13, 15)])
+    a, c = opp_agent(tmp_path, games, {"arm": "rebels", "reason": "raids lose here"})
+    a.opp_fished = set(range(1, 11))
+    stats, _ = a.point_stats(obs(rnd=11, rounds=30))
+    assert a.level == "this opponent" and stats["pt-raid"]["games"] == 6 and stats["pt-raid"]["mean"] == -150
+    assert a.profile["answers_raid"] == "yes" and a.profile["answers_raid_from"] == "past games"
+    msg = a.message(obs(rnd=11, rounds=30), S.situation(obs(rnd=11, rounds=30)), {}, stats, {})
+    assert "FOR THIS OPPONENT" in msg and "OVER EVERY OPPONENT (14 decisions" in msg
+    assert "stops launching fishing boats" in msg
+
+
+def test_an_unseen_opponent_is_matched_by_its_traits(tmp_path):
+    games = [opp_game(i, "pt-raid", -150, "code-planner-fish-wary", raid="yes") for i in range(1, 7)]
+    a, _ = opp_agent(tmp_path, games, {"arm": "planner", "reason": "-"}, opponent="code-planner-fish-noisy")
+    a.opp_fished, a.my_pt_rounds = set(range(1, 21)), {11, 12, 13, 14}
+    stats, _ = a.point_stats(obs(rnd=21, rounds=30))
+    assert a.profile["answers_raid"] == "yes" and a.level == "every opponent"  # no round-21 records
+    stats, _ = a.point_stats(obs(rnd=11, rounds=30))
+    assert a.level in ("opponents like this one", "every opponent")
+
+
+def test_buying_a_boat_under_a_raid_marks_it_as_not_answering(tmp_path):
+    from agentic_utopia.game.state import Boat
+    a, _ = opp_agent(tmp_path, [], {"arm": "planner", "reason": "-"})
+    st = state(gold=100, boats=[Boat("L", "pt_boat", 2, 10)])
+    a.act(Observation(1000, "L", 12, 30, 60, 50, st))
+    poorer = replace(st, players={"L": st.players["L"], "R": replace(st.players["R"], gold=75)})
+    a.act(Observation(1001, "L", 12, 30, 60, 50, poorer))
+    assert a.launch_under_raid and a.game_profile()["answers_raid"] == "no"
+
+
+def test_the_opponent_memory_records_its_profile_and_frozen_checkpoints_see_only_their_games(tmp_path, monkeypatch):
+    a, _ = opp_agent(tmp_path, [], {"arm": "rebels", "reason": "-"})
+    a.act(obs(rnd=11, rounds=30))
+    a.finish({"L": 300, "R": 250})
+    (row,) = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert row["profile"]["opponent"] == "code-planner-fish-wary" and (tmp_path / "scope.txt").read_text() == tmp_path.name
+    assert len(a.store.records) == len(row["decisions"])
+    monkeypatch.setenv("UTOPIA_MEMORY_FROZEN", "1")
+    b = O.ClaudeOpponentMemory(memory_dir=tmp_path, client=Client({"arm": "planner", "reason": "-"}),
+                               store=O.FileLedger(a.store.records + [{"tags": {"point": 1, "arm": "planner", "seat": "left"},
+                                                                       "meta": {"value": 1, "game": 99}, "content": ""}]))
+    b.reset("L", 30, 60, seed=6)
+    b.opponent_name = "code-planner-fish-wary"
+    assert b.games_known == 1 and all(r["meta"]["game"] <= 1 for r in b.store.find({"point": 1}) if r["meta"]["game"] <= b.games_known)
+
+
+def test_fishing_is_judged_before_my_raid_began(tmp_path):
+    a, _ = opp_agent(tmp_path, [], {"arm": "planner", "reason": "-"})
+    a.rounds_seen = set(range(1, 31))
+    a.opp_fished = set(range(1, 12))      # fished until my PT boat sank its boat
+    a.my_pt_rounds = set(range(11, 31))
+    assert a.game_profile()["fishes"] == "yes" and a.profile_now(21)["fishes"] == "yes"
+    a.my_pt_rounds = set()
+    assert a.game_profile()["fishes"] == "no"
