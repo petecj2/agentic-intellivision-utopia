@@ -14,7 +14,7 @@ uv run utopia-agent series code-planner-fish code-planner --seeds 10 --parallel 
 (`--parallel` is refused for the memory agents: their games share a folder and must
 run in order.)
 
-Eleven agents (plus the strategy agents of section 3s end): five code **baselines** (build step 6); the **code-planner** (step
+Eleven agents (plus the strategy agents at the end of section 3): five code **baselines** (build step 6); the **code-planner** (step
 8a), which looks ahead to the end of the game and is the comparison point for the LLM
 strategists; **code-planner-fish**, the code-planner plus fishing, which tests whether
 an LLM adds anything beyond fishing; and four LLM strategists built on Claude Haiku 5.5 (step 8b): **haiku**;
