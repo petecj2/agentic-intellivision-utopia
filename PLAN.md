@@ -1808,4 +1808,4 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     games), so it raided in all 32 games; by round 21 it had seen the answer and switched
     to rebels-5. A trait it can only learn by testing needs either a cheap test or a
     prior that an unknown opponent may answer.
-  - **Cost:** $0.57 of Haiku for 208 training and 416 evaluation games' decisions.
+  - **Cost:** $0.57 of Haiku for 192 training and 416 evaluation games' decisions.
