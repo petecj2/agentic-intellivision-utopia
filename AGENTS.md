@@ -14,7 +14,7 @@ uv run utopia-agent series code-planner-fish code-planner --seeds 10 --parallel 
 (`--parallel` is refused for the memory agents: their games share a folder and must
 run in order.)
 
-Eleven agents: five code **baselines** (build step 6); the **code-planner** (step
+Eleven agents (plus the strategy agents of section 3s end): five code **baselines** (build step 6); the **code-planner** (step
 8a), which looks ahead to the end of the game and is the comparison point for the LLM
 strategists; **code-planner-fish**, the code-planner plus fishing, which tests whether
 an LLM adds anything beyond fishing; and four LLM strategists built on Claude Haiku 5.5 (step 8b): **haiku**;
@@ -811,6 +811,40 @@ flowchart TD
 - **Weakness:** the traits are what its own play reveals: answers_raid stays untested
   against an opponent it never raids, and fishing tells nothing at round 1, so the
   first decision rests on the name alone.
+
+### claude-strategy-memory-rules and claude-strategy-memory-recall
+
+**Two more memory structures for the same Haiku strategist, for the memory bake-off
+(PLAN.md §12.1, step M): rules it writes for itself on top of the ledger, and recall of
+similar past decisions in place of the ledger.** Code in `agents/memory_variants.py`.
+
+| Agent | Memory at each decision point | Agent Engine type |
+|---|---|---|
+| claude-strategy-memory | the strategy ledger, pooled over every opponent | (file) |
+| claude-strategy-memory-opp | the ledger split by the opponent | custom, exact tags |
+| **claude-strategy-memory-rules** | the pooled ledger, the opponent's name, and its own rules | procedural (a file) |
+| **claude-strategy-memory-recall** | no ledger: the 12 past decisions at this point most like this one | episodic, vector search |
+
+- **Rules:** after every game a reflection call reads the old rules, the ledger at each
+  point, the games by opponent and this game's decisions with what they were worth, and
+  rewrites `rules.md` (at most 250 words, each rule citing the ledger, e.g.
+  "[r11 pt-raid: 4 games, mean +128]"). Every version is kept in `history/vNNN.md`. A
+  failed reflection keeps the old rules. Frozen, it reads the rules and never rewrites them.
+- **Recall:** each decision is saved as text: the situation (round, seat, opponent,
+  totals, gold, census, schools, houses, rebels), what the opponent visibly did (fishing,
+  answering a raid), the arm chosen and what it was worth. At a decision point the
+  situation in the same words is the query, and Agent Engine returns the most similar
+  records at that point (custom type `strategy_ledger`, its own `scope`). Claude sees
+  them one by one, with no averages: memory the way a person remembers games, not a table.
+  A frozen copy keeps only records from games its own folder holds.
+  `UTOPIA_LEDGER_BACKEND=file` ranks the same records by word overlap instead.
+- **Run them** as claude-strategy-memory-opp, with the local stack up and
+  `AGENTIC_MEMORY_BASE_URL` set. The bake-off is `tools/bakeoff.py`.
+- **Cost:** rules about $0.004 a game (three decisions and a reflection); recall about
+  $0.003.
+- **Weakness:** rules can say more than the ledger supports (it is told not to swing on
+  one game); recall's similarity is over wording, which matched situations poorly for
+  haiku-memory-3, and twelve records are a small sample of a noisy value.
 
 ## 4. Side by side
 

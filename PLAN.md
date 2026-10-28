@@ -1502,6 +1502,7 @@ the curve.
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **done** (§12.1): learns, +31 → +258 (code) and +144 → +412 (Haiku); against the wary opponent −1 and +82 |
 | **G** | **Generalisation:** train on a mix of opponents (code-planner-fish, code-planner-fish-wary, greedy), 2 copies per chooser, 48 games; evaluate frozen checkpoints against the wary opponent and two it never trained on (code-planner, code-planner-fish-noisy); then against the user in the live window | under $1 with Haiku; 26 h | **done** (§12.1): doesn't carry over to the wary opponent; the code chooser improves against the noisy one (+130 over its empty memory) |
 | **O** | **Opponent ledger:** claude-strategy-memory-opp (ledger in Agent Engine, split by the opponent's name and visible traits) against claude-strategy-memory, both with the corrected rebels price, on G's training and evaluation | $0.57; 16.5 h | **done** (§12.1): keeps the raid where it pays in training (+386 a game over the pooled ledger against code-planner-fish); at evaluation +32 to +59 over the pooled ledger, not clear of zero |
+| **M** | **Memory bake-off:** the same Haiku strategist with five memories: none, the pooled ledger, the split ledger, the ledger plus rules it rewrites after every game (claude-strategy-memory-rules), and recall of the most similar past decisions by vector search in Agent Engine, with no ledger (claude-strategy-memory-recall). Trains the two new ones as G; evaluates every arm's empty memory and 48-game checkpoint on a second set of 8 seeds (4040-4075) as well, so each comparison has 16 seeds | about $1.50; ~35 h (`tools/bakeoff.py`) | **running** since 2026-10-28 15:00 |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
 strategy already beats code-planner-fish by a wide margin, there is room for a learner
@@ -1809,3 +1810,19 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     to rebels-5. A trait it can only learn by testing needs either a cheap test or a
     prior that an unknown opponent may answer.
   - **Cost:** $0.57 of Haiku for 192 training and 416 evaluation games' decisions.
+
+- **Memory bake-off (started 2026-10-28, 15:00).** Back to the question of §11 and §12:
+  does any memory structure make the same Haiku strategist play better? Five arms, one
+  chooser (Haiku 5.5 at rounds 1, 11 and 21, code-planner-fish executing), only the memory
+  different: none; the pooled ledger; the split ledger; **ledger + rules**, which after each
+  game rewrites at most 250 words of rules citing the ledger (procedural memory on top of
+  the numbers); and **recall**, which sees no ledger, only the 12 past decisions at that
+  point whose situation text is most like this one, found by vector search in Agent Engine
+  (episodic memory, the way Agent Engine is mostly used). The pooled and split arms reuse
+  step O's training; the new two train on the same seeds and opponents. Every arm's empty
+  memory and 48-game checkpoints are also evaluated on seeds 4040-4075, so each comparison
+  rests on 16 seeds, not 8. Dry run (4 training games each): recall retrieved 0, 1, 2, 3
+  past decisions as memory grew and its frozen checkpoint saw only its own; rules cited
+  ledger numbers in every version. `tools/bakeoff.py report runs/bakeoff-20261028` shows
+  what has finished. Atlas isn't needed: the local stack runs the same server images with
+  vector search.
