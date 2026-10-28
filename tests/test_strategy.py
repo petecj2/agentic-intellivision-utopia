@@ -193,3 +193,70 @@ def test_fishing_is_judged_before_my_raid_began(tmp_path):
     assert a.game_profile()["fishes"] == "yes" and a.profile_now(21)["fishes"] == "yes"
     a.my_pt_rounds = set()
     assert a.game_profile()["fishes"] == "no"
+
+
+# -- the bake-off's rules and recall memories (agents/memory_variants.py) --
+
+from agentic_utopia.agents import memory_variants as V  # noqa: E402
+
+
+def test_the_rules_memory_rewrites_its_rules_and_reads_them_next_game(tmp_path):
+    c = Client({"arm": "schools", "reason": "-", "rules": "- Try schools early [r1 schools: 1 game, +50]."})
+    a = V.ClaudeStrategyRules(memory_dir=tmp_path, client=c)
+    a.opponent_name = "code-planner-fish-wary"
+    play_one(a, {"L": 300, "R": 250})
+    assert (tmp_path / "rules.md").read_text().startswith("- Try schools early")
+    assert (tmp_path / "history" / "v001.md").exists()
+    (row,) = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert row["opponent_name"] == "code-planner-fish-wary"
+    reflect = c.requests[-1]["messages"][0]["content"]
+    assert "THE LEDGER AFTER 1 GAMES" in reflect and "code-planner-fish-wary 1 games, mean margin +50" in reflect
+    b = V.ClaudeStrategyRules(memory_dir=tmp_path, client=Client({"arm": "planner", "reason": "-"}))
+    b.reset("L", 3, 60, seed=6)
+    b.opponent_name = "greedy"
+    o = obs()
+    b.sigma = 300
+    msg = b.message(o, S.situation(o), {}, S.arm_stats(b.ledger, 1), {})
+    assert "YOUR RULES" in msg and "Try schools early" in msg and "THE OPPONENT: greedy" in msg
+
+
+def test_a_frozen_rules_memory_neither_reflects_nor_writes(tmp_path, monkeypatch):
+    monkeypatch.setenv("UTOPIA_MEMORY_FROZEN", "1")
+    c = Client({"arm": "planner", "reason": "-", "rules": "x"})
+    play_one(V.ClaudeStrategyRules(memory_dir=tmp_path, client=c), {"L": 300, "R": 250})
+    assert not (tmp_path / "rules.md").exists() and len(c.requests) == 1
+
+
+def recall_game(n, arm, value, opponent, gap):
+    o = obs(rnd=11, rounds=30, total=1000 + gap, opp_total=1000)
+    return {"game": n, "seed": n, "seat": "left", "margin": value,
+            "decisions": [{"point": 11, "arm": arm, "value": value, "situation": S.situation(o)}],
+            "profile": {"opponent": opponent, "fishes": "yes", "answers_raid": "yes"}}
+
+
+def test_the_recall_memory_shows_similar_past_decisions_and_no_ledger(tmp_path):
+    games = [recall_game(i, "pt-raid", -150, "code-planner-fish-wary", 40) for i in range(1, 4)] + \
+            [recall_game(i, "rebels", 200, "greedy", -300) for i in range(4, 6)]
+    (tmp_path / "ledger.jsonl").write_text("".join(json.dumps(g) + "\n" for g in games))
+    store = O.FileLedger([r for g in games for r in V.recall_records(g)])
+    c = Client({"arm": "rebels", "reason": "-"})
+    a = V.ClaudeStrategyRecall(memory_dir=tmp_path, client=c, store=store)
+    a.reset("L", 30, 60, seed=5)
+    a.opponent_name = "code-planner-fish-wary"
+    o = obs(rnd=11, rounds=30, total=1040, opp_total=1000)
+    a._sit = S.situation(o)
+    a.point_stats(o)
+    assert len(a.recalled) == 5 and "code-planner-fish-wary" in a.recalled[0]["content"]
+    assert "You chose pt-raid. It was worth -150" in a.recalled[0]["content"]
+    msg = a.message(o, a._sit, {}, {}, {})
+    assert "PAST DECISIONS MOST LIKE THIS ONE (5" in msg and "Ledger:" not in msg and "mean" not in msg
+
+
+def test_the_recall_memory_saves_its_decisions_as_situations(tmp_path):
+    store = O.FileLedger([])
+    a = V.ClaudeStrategyRecall(memory_dir=tmp_path, client=Client({"arm": "planner", "reason": "-"}), store=store)
+    a.opponent_name = "greedy"
+    play_one(a, {"L": 300, "R": 250})
+    (r,) = store.records
+    assert r["content"].startswith("Round 1 of 30, left seat, against greedy.") and "worth +50" in r["content"]
+    assert r["meta"]["game"] == 1

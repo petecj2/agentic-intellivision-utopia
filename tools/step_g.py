@@ -41,15 +41,17 @@ TRAIN_SEED = 20000            # copy k trains on seeds TRAIN_SEED + 1000 k, 5 ap
 TRAIN_OPPONENTS = ("code-planner-fish", "code-planner-fish-wary", "greedy")
 EVAL_SEED, EVAL_SEEDS = 4000, 1 if DRY else 8
 EVAL_PARALLEL, EVAL_JOBS = 4, 3
+#: First seeds of the evaluation sets at checkpoint 0 and the last (the bake-off adds a second set).
+EVAL_FIRSTS = (EVAL_SEED,)
 SEEN, UNSEEN = "code-planner-fish-wary", ("code-planner", "code-planner-fish-noisy")
 
 
 @guarded
-def evaluate(out: Path, arm: str, copy: str, ck: int, opponent: str) -> None:
-    tag = f"eval-{arm}-{copy}-vs-{opponent}"
-    d = series(out, tag, arm, opponent, EVAL_SEEDS, EVAL_SEED,
+def evaluate(out: Path, arm: str, copy: str, ck: int, opponent: str, first: int = EVAL_SEED) -> None:
+    tag = f"eval-{arm}-{copy}-vs-{opponent}" + ("" if first == EVAL_SEED else f"-s{first}")
+    d = series(out, tag, arm, opponent, EVAL_SEEDS, first,
                {"UTOPIA_MEMORY_COPY": copy, "UTOPIA_MEMORY_FROZEN": "1"}, EVAL_PARALLEL)
-    record(out, kind="eval", arm=arm, copy=copy, ck=ck, opponent=opponent, dir=d)
+    record(out, kind="eval", arm=arm, copy=copy, ck=ck, opponent=opponent, first=first, dir=d)
 
 
 @guarded
@@ -69,16 +71,21 @@ def train(out: Path, arm: str, k: int, evals: ThreadPoolExecutor, pending: list)
             shutil.copytree(folder, snap)
         last = ck == CHECKPOINTS[-1]
         for opponent in (SEEN, *UNSEEN) if last else (SEEN,):
-            pending.append(evals.submit(evaluate, out, arm, f"{copy}-ck{ck}", ck, opponent))
+            for first in EVAL_FIRSTS if last else (EVAL_SEED,):
+                pending.append(evals.submit(evaluate, out, arm, f"{copy}-ck{ck}", ck, opponent, first))
 
 
-def run(out: Path) -> None:
+def run(out: Path, extra=None) -> None:
+    """``extra(evals, pending)`` submits more evaluations to the same pool (the bake-off's)."""
     out.mkdir(parents=True, exist_ok=True)
     pending: list = []
     with ThreadPoolExecutor(EVAL_JOBS) as evals, ThreadPoolExecutor(len(ARMS) * COPIES) as trainers:
+        if extra:
+            extra(evals, pending)
         for arm in ARMS:  # checkpoint 0: an empty memory (no folder of that name exists)
             for opponent in (SEEN, *UNSEEN):
-                pending.append(evals.submit(evaluate, out, arm, f"{PREFIX}ck0", 0, opponent))
+                for first in EVAL_FIRSTS:
+                    pending.append(evals.submit(evaluate, out, arm, f"{PREFIX}ck0", 0, opponent, first))
         jobs = [trainers.submit(train, out, arm, k, evals, pending) for arm in ARMS for k in range(1, COPIES + 1)]
         for j in jobs:
             j.result()

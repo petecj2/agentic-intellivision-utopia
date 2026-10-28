@@ -81,6 +81,13 @@ class LedgerStore:
         return [{"tags": r["tags"], "meta": r.get("contextual_metadata") or {}, "content": r.get("content", "")}
                 for r in got["results"] if r.get("user_id") == self.scope]
 
+    def similar(self, query: str, tags: dict, top_k: int) -> list[dict]:
+        """The records matching the tags, most similar to the query first (Agent Engine's vector ranking)."""
+        got = self._post(f"{self._url}/retrieve", {"query": query, "tags": {**tags, "scope": self.scope},
+                                                   "top_k": min(100, top_k)})
+        return [{"tags": r["tags"], "meta": r.get("contextual_metadata") or {}, "content": r.get("content", "")}
+                for r in got["results"] if r.get("user_id") == self.scope]
+
 
 class FileLedger:
     """The same records from ledger.jsonl, chosen by the same exact tags."""
@@ -93,6 +100,13 @@ class FileLedger:
 
     def find(self, tags: dict) -> list[dict]:
         return [r for r in self.records if all(r["tags"].get(k) == v for k, v in tags.items())]
+
+    def similar(self, query: str, tags: dict, top_k: int) -> list[dict]:
+        """No embeddings here: the matching records sharing the most words with the query."""
+        words = set(query.lower().split())
+        found = self.find(tags)
+        found.sort(key=lambda r: -len(words & set(r["content"].lower().split())))
+        return found[:top_k]
 
 
 def records_of(game: dict) -> list[dict]:
