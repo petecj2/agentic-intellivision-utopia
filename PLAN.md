@@ -1501,6 +1501,7 @@ the curve.
 | **S** | **Build:** strategist, look-ahead with calibration, executor, strategy ledger, opponent patterns; the code-only version beside it; PT boats and rebels in the motor commands and the simulator where missing | none to build; a few games to check | **done** (§12.1) |
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **done** (§12.1): learns, +31 → +258 (code) and +144 → +412 (Haiku); against the wary opponent −1 and +82 |
 | **G** | **Generalisation:** train on a mix of opponents (code-planner-fish, code-planner-fish-wary, greedy), 2 copies per chooser, 48 games; evaluate frozen checkpoints against the wary opponent and two it never trained on (code-planner, code-planner-fish-noisy); then against the user in the live window | under $1 with Haiku; 26 h | **done** (§12.1): doesn't carry over to the wary opponent; the code chooser improves against the noisy one (+130 over its empty memory) |
+| **O** | **Opponent ledger:** claude-strategy-memory-opp (ledger in Agent Engine, split by the opponent's name and visible traits) against claude-strategy-memory, both with the corrected rebels price, on G's training and evaluation | $0.57; 16.5 h | **done** (§12.1): keeps the raid where it pays in training (+386 a game over the pooled ledger against code-planner-fish); at evaluation +32 to +59 over the pooled ledger, not clear of zero |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
 strategy already beats code-planner-fish by a wide margin, there is room for a learner
@@ -1765,3 +1766,46 @@ Budget: about $9.50 of Anthropic credit left after step B2.
   it helps: train it on step G's mix and compare it with G's claude-strategy-memory on
   G's evaluation seeds.
 
+
+- **Rebels price fixed (2026-10-27).** The strategist prompt said rebels cost 15 gold;
+  they cost 30 (the executor always paid 30). Every Claude chooser before this point,
+  step C's and G's included, was told the wrong price, so the comparison below retrains
+  plain claude-strategy-memory with the right one rather than reusing G's.
+
+- **Opponent ledger against the pooled one (2026-10-28, 10:52; 16.5 hours).** Step G's
+  driver (`G_ARMS=claude-strategy-memory,claude-strategy-memory-opp G_PREFIX=h`), both
+  arms Haiku 5.5 from an empty memory, 2 copies each, the same training seeds and
+  opponents, the same evaluation seeds. Seat-paired margin, 95% interval; differences
+  paired by seed:
+
+  | Opponent | pooled ck0 | pooled ck48 | opponent ck0 | opponent ck48 | opponent − pooled at ck48 |
+  |---|---|---|---|---|---|
+  | code-planner-fish-wary (trained on) | +76 | −20 (−106 to +65) | +41 | +39 (−63 to +140) | +59 (−94 to +212), ahead on 5 of 8 seeds |
+  | code-planner (never trained on) | +113 | +48 (−25 to +121) | +136 | +81 (−7 to +169) | +33 (−33 to +100), 5 of 8 |
+  | code-planner-fish-noisy (never trained on) | +136 | +93 (−39 to +226) | +160 | +125 (−15 to +265) | +32 (−153 to +217), 4 of 8 |
+
+  ck48 − ck0: pooled −96, −65, −43; opponent ledger −3, −55, −35 (no interval clear of
+  zero). In training, game by game on the same seed and seat (opponent − pooled):
+  against code-planner-fish +231 in the first 24 games and **+386 (+184 to +588)** in
+  the last 24; against the wary opponent +36 and +32; against greedy −157 and −82.
+
+  - **The split ledger does what it was built for in training.** Against
+    code-planner-fish, which doesn't answer a raid, it kept the raid (+262 a game in the
+    second half), where the pooled ledger learned "don't raid" from the wary games and
+    fell to −123. Against the wary opponent it moved from the raid to rebels at round 11.
+  - **At evaluation it is a little ahead of the pooled ledger on all three opponents,
+    and clear of zero on none.** Neither arm shows a curve: both end at or below their
+    empty memory, whose look-ahead advice already plays well. With the right rebels price
+    the pooled Haiku chooser no longer collapses against the wary opponent (−20 at 48
+    games, against G's −106).
+  - **Ledger levels at 48 games:** against the wary opponent every decision used "this
+    opponent" (6 decisions each, the games in which it had raided and seen the answer).
+    Against the two it never saw, round 1 had only "every opponent" (nothing is visible
+    yet), and rounds 11 and 21 used "opponents like this one".
+  - **What costs it against the noisy opponent:** at round 11 it knows the opponent
+    fishes but not whether it answers a raid, which it can only find out by raiding. The
+    level for "fishes, answer unknown" holds code-planner-fish's raid wins (+268 over 22
+    games), so it raided in all 32 games; by round 21 it had seen the answer and switched
+    to rebels-5. A trait it can only learn by testing needs either a cheap test or a
+    prior that an unknown opponent may answer.
+  - **Cost:** $0.57 of Haiku for 208 training and 416 evaluation games' decisions.
