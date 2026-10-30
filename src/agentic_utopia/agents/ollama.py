@@ -18,6 +18,7 @@ logged API cost stays 0.
 from __future__ import annotations
 
 import json
+import os
 import urllib.request
 from types import SimpleNamespace
 
@@ -26,8 +27,10 @@ OLLAMA_URL = "http://localhost:11434/api/chat"
 #: Context window to ask for: the rules prompt alone is about 3,100 tokens, and the
 #: memory agents keep the whole game as one conversation. Ollama's default is far smaller.
 NUM_CTX = 32768
-#: Seconds to wait for one answer (a 4B model thinking took 90 s for a round).
-TIMEOUT = 900
+#: Seconds to wait for one answer (a 4B model thinking took 90 s for a round). UTOPIA_OLLAMA_TIMEOUT
+#: raises it: in the model league a dozen games ask two local models at once, and a decision
+#: queued behind others took over 15 minutes.
+TIMEOUT = int(os.environ.get("UTOPIA_OLLAMA_TIMEOUT", "900"))
 
 
 def _text(content) -> str:

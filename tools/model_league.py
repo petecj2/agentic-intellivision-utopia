@@ -43,7 +43,7 @@ MODELS = {  # label: spec
 }
 COPIES = ("h1-ck48", "h2-ck48")
 FIRST, SEEDS, PARALLEL, JOBS = 4000, 8, 4, 3
-ENV = {"UTOPIA_MEMORY_FROZEN": "1", "UTOPIA_BRIDGE_WAIT_TIMEOUT": "5400"}
+ENV = {"UTOPIA_MEMORY_FROZEN": "1", "UTOPIA_BRIDGE_WAIT_TIMEOUT": "7200", "UTOPIA_OLLAMA_TIMEOUT": "3600"}
 
 
 def seats(x: dict) -> dict[str, str]:
