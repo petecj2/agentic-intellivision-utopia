@@ -69,7 +69,10 @@ class OllamaClient:
         stop = "max_tokens" if out.get("done_reason") == "length" else "end_turn"
         usage = SimpleNamespace(input_tokens=0, output_tokens=0, cache_creation_input_tokens=0,
                                 cache_read_input_tokens=0, local_input_tokens=out.get("prompt_eval_count", 0),
-                                local_output_tokens=out.get("eval_count", 0))
+                                local_output_tokens=out.get("eval_count", 0),
+                                # the model's own time, reading the prompt and writing the answer, without
+                                # the time the request waited for its turn (Ollama's durations are in ns)
+                                local_model_s=(out.get("prompt_eval_duration", 0) + out.get("eval_duration", 0)) / 1e9)
         return SimpleNamespace(stop_reason=stop, usage=usage, _request_id=None,
                                content=[SimpleNamespace(type="text", text=out["message"]["content"])])
 

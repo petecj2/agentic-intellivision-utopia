@@ -460,6 +460,9 @@ class ClaudeStrategyMemory(StrategyMemory):
             note["fallback"] = f"{type(exc).__name__}: {exc}"[:300]
             return sampled, note
         note["latency"] = round(time.monotonic() - t0, 2)
+        if getattr(r.usage, "local_model_s", None):  # a local model: its compute time, queueing left out
+            note["model_s"] = round(r.usage.local_model_s, 2)
+            note["output_tokens"] = r.usage.local_output_tokens
         note["request_id"] = getattr(r, "_request_id", None)
         note["cost"] = round(call_cost(r.usage, self.MODEL), 6)
         text = next((b.text for b in r.content if getattr(b, "type", "") == "text"), "")

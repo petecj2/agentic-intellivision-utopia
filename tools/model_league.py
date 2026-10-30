@@ -158,6 +158,16 @@ def latencies(ns: list[dict]) -> list[float]:
     return [n["latency"] for n in ns if "fallback" not in n and n.get("latency") is not None]
 
 
+def model_times(label: str, ns: list[dict]) -> list[float]:
+    """Seconds of the model's own time per answered decision. A hosted model (Haiku, Jev) is asked straight
+    away, so that is the whole round trip; a local one queues behind other games' requests, so it is Ollama's
+    compute time (reading the prompt and writing the answer), recorded only from 30 Oct 18:40 on."""
+    used = [n for n in ns if "fallback" not in n]
+    if "@ollama:" in MODELS[label]:
+        return [n["model_s"] for n in used if n.get("model_s") is not None]
+    return latencies(used)
+
+
 def dataset_rows(out: Path) -> dict[str, list[dict]]:
     """The dashboard's three datasets: standings, head to head, and margins by seat and memory copy."""
     gs = results(out)
@@ -174,7 +184,9 @@ def dataset_rows(out: Path) -> dict[str, list[dict]]:
                 "draws": sum(x == 0 for x in ms), "margin": m, "low": lo, "high": hi}
     notes = decision_notes(out)
     standings = [{"model": a, **rec([p for p in persp if p["model"] == a]),
-                  "latency_s": round(st.median(lat), 1) if (lat := latencies(notes.get(a, []))) else None}
+                  "latency_s": round(st.median(lat), 1) if (lat := latencies(notes.get(a, []))) else None,
+                  "model_s": round(st.median(mt), 1) if (mt := model_times(a, notes.get(a, []))) else None,
+                  "model_s_decisions": len(model_times(a, notes.get(a, [])))}
                  for a in MODELS if any(p["model"] == a for p in persp)]
     h2h = [{"model": a, "opponent": b, **rec(ps)} for a in MODELS for b in MODELS
            if a != b and (ps := [p for p in persp if p["model"] == a and p["opponent"] == b])]
@@ -249,7 +261,9 @@ def report(out: Path) -> None:
         for n in used:
             by[n.get("round", 0)][n.get("strategy", "?")] += 1
         falls = collections.Counter(str(n["fallback"])[:60] for n in ns if "fallback" in n)
-        lines.append(f"  {a:<{w}} {len(used)}/{len(ns)} answered, median {st.median(lat) if lat else 0:.1f} s, "
+        mt = model_times(a, ns)
+        lines.append(f"  {a:<{w}} {len(used)}/{len(ns)} answered, median {st.median(lat) if lat else 0:.1f} s "
+                     f"(model's own {f'{st.median(mt):.1f} s over {len(mt)}' if mt else 'not recorded'}), "
                      f"${cost:.3f}" + (f"; fallbacks: {dict(falls.most_common(2))}" if falls else ""))
         lines.append("      " + "; ".join(f"r{p} " + ", ".join(f"{s} {k}" for s, k in c.most_common(3))
                                           for p, c in sorted(by.items())))
