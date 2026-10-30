@@ -842,6 +842,12 @@ similar past decisions in place of the ledger.** Code in `agents/memory_variants
   `AGENTIC_MEMORY_BASE_URL` set. The bake-off is `tools/bakeoff.py`.
 - **Cost:** rules about $0.004 a game (three decisions and a reflection); recall about
   $0.003.
+- **Results** (PLAN.md §12.1, step M; 48 games, 16 seeds): **recall is the best memory
+  of the bake-off.** Against the two opponents it never met, it beats every other memory
+  by +80 to +107 a game, each interval clear of zero: it played what it learned against
+  greedy (which doesn't fish) against code-planner (which doesn't either). Against the
+  opponent it trained on, no memory beat an empty one. Rules was below the empty memory
+  everywhere.
 - **Weakness:** rules can say more than the ledger supports (it is told not to swing on
   one game); recall's similarity is over wording, which matched situations poorly for
   haiku-memory-3, and twelve records are a small sample of a noisy value.
