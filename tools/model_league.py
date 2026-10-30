@@ -2,6 +2,7 @@
 
     uv run --extra agentengine python tools/model_league.py run OUT_DIR      # a round robin (hours)
     uv run python tools/model_league.py report OUT_DIR                       # the results so far
+    uv run python tools/model_league.py rows OUT_DIR DEST_DIR                # the dashboard's datasets
 
 Every seat is claude-strategy-memory-recall reading the same memory: a frozen copy of
 Haiku's recall memory after 48 bake-off games (copies h1 and h2, from
@@ -10,8 +11,9 @@ of models plays seeds 4000-4035 from both seats with each memory copy (32 games)
 30 x 60 s.
 
 Run it as the bake-off is run (Agent Engine up, ``UV_NO_SYNC=1``,
-``AGENTIC_MEMORY_BASE_URL``), with Ollama serving qwen3.6:35b-a3b and
-``OPENROUTER_API_KEY`` in .env for Liquid and Jev.
+``AGENTIC_MEMORY_BASE_URL``), with Ollama serving qwen3.6:35b-a3b and Liquid's
+LFM2.5-24B-A2B (``ollama pull hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0``), and
+``OPENROUTER_API_KEY`` in .env for Jev.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import collections
 import itertools
 import json
 import os
+import re
 import shutil
 import statistics as st
 import sys
@@ -33,12 +36,30 @@ BASE = "claude-strategy-memory-recall"
 MODELS = {  # label: spec
     "Haiku 5.5": BASE,
     "qwen3.6 35B": f"{BASE}@ollama:qwen3.6:35b-a3b",
-    "LFM2.5 24B": f"{BASE}@openrouter:liquid/lfm-2.5-24b-a2b",
+    # Liquid's Q8_0 build, local: on OpenRouter its reasoning (3,700-8,600 tokens a decision here) can't be
+    # capped or turned off and the endpoint stops at 8,192, so most answers came back empty.
+    "LFM2.5 24B": f"{BASE}@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0",
     "Jev 1.13": f"{BASE}@jev:typesafe/jev-1.13",
 }
 COPIES = ("h1-ck48", "h2-ck48")
 FIRST, SEEDS, PARALLEL, JOBS = 4000, 8, 4, 3
 ENV = {"UTOPIA_MEMORY_FROZEN": "1", "UTOPIA_BRIDGE_WAIT_TIMEOUT": "5400"}
+
+
+def seats(x: dict) -> dict[str, str]:
+    """{label: side} for a game. result.json names both seats after the base agent, so each side is
+    known by the model its decisions record (the "chooser" in its notes)."""
+    from agentic_utopia.agents.specs import parse
+    from agentic_utopia.agents.strategy import ClaudeStrategyMemory
+
+    model = {label: (parse(spec)[2] or f"x:{ClaudeStrategyMemory.MODEL}").split(":", 1)[1] for label, spec in MODELS.items()}
+    out = {}
+    for side, notes in x.get("agent_notes", {}).items():
+        chooser = next((n["chooser"] for n in notes if "chooser" in n), None)
+        for label, m in model.items():
+            if chooser == m:
+                out[label] = side
+    return out
 
 
 def folder(spec: str, copy: str) -> Path:
@@ -85,28 +106,105 @@ def ci(xs: list[float]) -> str:
     return f"{m:+.0f} ({m - 1.96 * se:+.0f} to {m + 1.96 * se:+.0f})"
 
 
-def report(out: Path) -> None:
-    rows = [json.loads(x) for x in (out / "manifest.jsonl").read_text().splitlines() if x.strip()]
-    # margin per seed for a over b (both seats, both copies), and each model's decision notes
-    pair: dict[tuple[str, str], dict[int, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
-    notes: dict[str, list[dict]] = collections.defaultdict(list)
-    for r in rows:
-        if r["kind"] != "match" or not r["dir"]:
-            continue
-        a, b = r["a"], r["b"]
-        for f in sorted(Path(r["dir"]).glob("*/result.json")):
+def results(out: Path) -> list[dict]:
+    """One record per finished game: both models, their seats, the memory copy, the seed and the margin."""
+    man = out / "manifest.jsonl"
+    rows = [json.loads(x) for x in man.read_text().splitlines() if x.strip()] if man.exists() else []
+    seen = set()
+    for r in rows:  # finished series, and series still running (their folders are in the logs)
+        if r["kind"] == "match" and r["dir"]:
+            seen.add((r["a"], r["b"], r["copy"], r["dir"]))
+    for log in out.glob("league-*.log"):
+        m = re.search(r"^series dir\s+(\S+)", log.read_text(), re.M)
+        if m:
+            for a, b in itertools.combinations(MODELS, 2):
+                for c in COPIES:
+                    if log.name == f"league-{a}-vs-{b}-{c}.log".replace(" ", ""):
+                        seen.add((a, b, c, m.group(1)))
+    games_ = []
+    for a, b, copy, d in sorted(seen):
+        for f in sorted(Path(d).glob("*/result.json")):
             x = json.loads(f.read_text())
             if x.get("error") or not x.get("final"):
                 continue
-            side = {MODELS[a]: None, MODELS[b]: None}
-            for s, name in x["agents"].items():
-                side[name] = s
-            sa, sb = side[MODELS[a]], side[MODELS[b]]
-            m = x["final"][sa] - x["final"][sb]
-            pair[(a, b)][x["seed"]].append(m)
-            pair[(b, a)][x["seed"]].append(-m)
-            for label, s in ((a, sa), (b, sb)):
-                notes[label] += [n for n in x["agent_notes"].get(s, []) if "chooser" in n]
+            side = seats(x)
+            if a not in side or b not in side:
+                continue
+            sa, sb = side[a], side[b]
+            games_.append({"a": a, "b": b, "copy": copy, "seed": x["seed"], "a_seat": sa,
+                           "margin": x["final"][sa] - x["final"][sb], "path": str(f)})
+    return games_
+
+
+def mci(xs: list[float]) -> tuple[float, float, float]:
+    m = st.mean(xs)
+    se = st.stdev(xs) / len(xs) ** 0.5 if len(xs) > 1 else 0.0
+    return round(m, 1), round(m - 1.96 * se, 1), round(m + 1.96 * se, 1)
+
+
+def dataset_rows(out: Path) -> dict[str, list[dict]]:
+    """The dashboard's three datasets: standings, head to head, and margins by seat and memory copy."""
+    gs = results(out)
+    persp = []  # every game from both models' side
+    for g in gs:
+        persp.append({"model": g["a"], "opponent": g["b"], "seat": g["a_seat"], "copy": g["copy"], "seed": g["seed"], "m": g["margin"]})
+        persp.append({"model": g["b"], "opponent": g["a"], "seat": "R" if g["a_seat"] == "L" else "L", "copy": g["copy"],
+                      "seed": g["seed"], "m": -g["margin"]})
+
+    def rec(ps):
+        ms = [p["m"] for p in ps]
+        m, lo, hi = mci(ms)
+        return {"games": len(ms), "wins": sum(x > 0 for x in ms), "losses": sum(x < 0 for x in ms),
+                "draws": sum(x == 0 for x in ms), "margin": m, "low": lo, "high": hi}
+    standings = [{"model": a, **rec([p for p in persp if p["model"] == a])} for a in MODELS if any(p["model"] == a for p in persp)]
+    h2h = [{"model": a, "opponent": b, **rec(ps)} for a in MODELS for b in MODELS
+           if a != b and (ps := [p for p in persp if p["model"] == a and p["opponent"] == b])]
+    splits = []
+    for a in MODELS:
+        for split, key, vals in (("seat", "seat", (("L", "left seat"), ("R", "right seat"))),
+                                 ("copy", "copy", ((COPIES[0], "memory copy 1"), (COPIES[1], "memory copy 2")))):
+            for v, label in vals:
+                ps = [p for p in persp if p["model"] == a and p[key] == v]
+                if ps:
+                    splits.append({"model": a, "split": split, "value": label, **rec(ps)})
+    return {"league_standings": standings, "league_h2h": h2h, "league_splits": splits}
+
+
+def effects(out: Path) -> list[str]:
+    """Do seats or memory copies matter? Paired: the same pairing, seed and copy from both seats; the same
+    pairing, seed and seat with each copy."""
+    gs = results(out)
+    key = {(g["a"], g["b"], g["copy"], g["seed"], g["a_seat"]): g["margin"] for g in gs}
+    seat = [key[(a, b, c, s, "L")] - key[(a, b, c, s, "R")] for (a, b, c, s, st_) in key if st_ == "L" and (a, b, c, s, "R") in key]
+    copy = [key[(a, b, COPIES[0], s, se)] - key[(a, b, COPIES[1], s, se)] for (a, b, c, s, se) in key
+            if c == COPIES[0] and (a, b, COPIES[1], s, se) in key]
+    left_won = sum((g["margin"] > 0) == (g["a_seat"] == "L") for g in gs if g["margin"] != 0)
+    out_ = ["seats and memory copies:"]
+    if gs:
+        out_.append(f"  the left seat won {left_won} of {sum(g['margin'] != 0 for g in gs)} games")
+    if len(seat) > 1:
+        m, lo, hi = mci([x / 2 for x in seat])
+        out_.append(f"  left seat's edge (half the paired swing, same pairing, seed and copy): {m:+.1f} ({lo:+.1f} to {hi:+.1f}), {len(seat)} pairs")
+    if len(copy) > 1:
+        m, lo, hi = mci(copy)
+        out_.append(f"  copy 1 minus copy 2, for the first-named model (same pairing, seed and seat): {m:+.1f} ({lo:+.1f} to {hi:+.1f}), {len(copy)} pairs")
+    return out_
+
+
+def report(out: Path) -> None:
+    man = out / "manifest.jsonl"
+    rows = [json.loads(x) for x in man.read_text().splitlines() if x.strip()] if man.exists() else []
+    # margin per seed for a over b (both seats, both copies), and each model's decision notes
+    pair: dict[tuple[str, str], dict[int, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
+    notes: dict[str, list[dict]] = collections.defaultdict(list)
+    for g in results(out):
+        a, b, m = g["a"], g["b"], g["margin"]
+        pair[(a, b)][g["seed"]].append(m)
+        pair[(b, a)][g["seed"]].append(-m)
+        x = json.loads(Path(g["path"]).read_text())
+        side = seats(x)
+        for label in (a, b):
+            notes[label] += [n for n in x["agent_notes"].get(side[label], []) if "chooser" in n]
     labels = list(MODELS)
     lines = ["Model league: claude-strategy-memory-recall on four models, every seat reading Haiku's frozen "
              "48-game recall memory; 30 x 60 s, seeds 4000-4035 x both seats x 2 memory copies; margin of the row "
@@ -140,6 +238,7 @@ def report(out: Path) -> None:
                      f"${cost:.3f}" + (f"; fallbacks: {dict(falls.most_common(2))}" if falls else ""))
         lines.append("      " + "; ".join(f"r{p} " + ", ".join(f"{s} {k}" for s, k in c.most_common(3))
                                           for p, c in sorted(by.items())))
+    lines += ["", *effects(out)]
     lines += ["", *(f"error: {r['job']} {r['args']}: {r['error']}" for r in rows if r["kind"] == "error")]
     text = "\n".join(lines)
     (out / "report.txt").write_text(text)
@@ -148,4 +247,13 @@ def report(out: Path) -> None:
 
 if __name__ == "__main__":
     what, out = sys.argv[1], Path(sys.argv[2])
-    run(out) if what == "run" else report(out)
+    if what == "run":
+        run(out)
+    elif what == "rows":
+        dest = Path(sys.argv[3])
+        dest.mkdir(parents=True, exist_ok=True)
+        for name, data in dataset_rows(out).items():
+            (dest / f"{name}.json").write_text(json.dumps(data, indent=0))
+            print(name, len(data))
+    else:
+        report(out)
