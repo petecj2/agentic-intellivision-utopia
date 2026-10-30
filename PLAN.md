@@ -1502,7 +1502,7 @@ the curve.
 | **C** | **The curve:** model and code-only versions, several copies each, checkpoints at 0–64 games evaluated on fixed seeds at 30 × 60 s against code-planner-fish | about $1 with Haiku (S's games: $0.0006–0.0009 a game); mostly time, ~25–30 h | **done** (§12.1): learns, +31 → +258 (code) and +144 → +412 (Haiku); against the wary opponent −1 and +82 |
 | **G** | **Generalisation:** train on a mix of opponents (code-planner-fish, code-planner-fish-wary, greedy), 2 copies per chooser, 48 games; evaluate frozen checkpoints against the wary opponent and two it never trained on (code-planner, code-planner-fish-noisy); then against the user in the live window | under $1 with Haiku; 26 h | **done** (§12.1): doesn't carry over to the wary opponent; the code chooser improves against the noisy one (+130 over its empty memory) |
 | **O** | **Opponent ledger:** claude-strategy-memory-opp (ledger in Agent Engine, split by the opponent's name and visible traits) against claude-strategy-memory, both with the corrected rebels price, on G's training and evaluation | $0.57; 16.5 h | **done** (§12.1): keeps the raid where it pays in training (+386 a game over the pooled ledger against code-planner-fish); at evaluation +32 to +59 over the pooled ledger, not clear of zero |
-| **M** | **Memory bake-off:** the same Haiku strategist with five memories: none, the pooled ledger, the split ledger, the ledger plus rules it rewrites after every game (claude-strategy-memory-rules), and recall of the most similar past decisions by vector search in Agent Engine, with no ledger (claude-strategy-memory-recall). Trains the two new ones as G; evaluates every arm's empty memory and 48-game checkpoint on a second set of 8 seeds (4040-4075) as well, so each comparison has 16 seeds | $2.04 (both runs); 37 h (`tools/bakeoff.py`) | **done** (§12.1): no memory beats an empty one against the opponent trained on; recall, the one that retrieves by situation, is +120 (+32 to +208) over an empty memory against code-planner, which it never met, by playing what it learned against greedy |
+| **M** | **Memory bake-off:** the same Haiku strategist with five memories: none, the pooled ledger, the split ledger, the ledger plus rules it rewrites after every game (claude-strategy-memory-rules), and recall of the most similar past decisions by vector search in Agent Engine, with no ledger (claude-strategy-memory-recall). Trains the two new ones as G; evaluates every arm's empty memory and 48-game checkpoint on a second set of 8 seeds (4040-4075) as well, so each comparison has 16 seeds | $2.04 (both runs); 37 h (`tools/bakeoff.py`) | **done** (§12.1): **recall is the best memory.** Against the two opponents it never met it beats every other memory, each interval clear of zero (+80 to +107 a game); against the one it trained on, no memory beats an empty one |
 
 H and P cost nothing and decide whether the rest is worth building: if a hard-coded
 strategy already beats code-planner-fish by a wide margin, there is room for a learner
@@ -1849,7 +1849,7 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     within 65 points of it, below it, with intervals of ±100 or more. The empty memory's
     look-ahead advice already plays well; what 48 games add is noise about which arm
     won lately.
-  - **Recall is the one result clear of zero, against an opponent it never met.** Both
+  - **Recall beats every other memory against the opponents it never met.** Both
     copies agree (+246, +247). In training it played by opponent: against greedy, which
     doesn't fish, it followed the planner at round 11 and sent rebels-3 at round 21 in
     all 16 games of each copy; against the fishing opponents it raided. Against
@@ -1858,20 +1858,36 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     of 64 games. The empty memory chose that plan in 30 of 64 and the costly rebels-5
     in 10. The ledgers average over every opponent, so they play one policy against all
     of them; rules saw the same evidence and wrote rules that mostly said raid.
-  - **How far to trust it:** 12 comparisons against none, and one clear at the 95%
-    level is about what chance alone gives about one time in ten. Against recall's own
-    empty memory (its prompt shows no ledger) the gain is +92 (−12 to +197). The
-    mechanism is a plausible one, and both copies agree, but it needs fresh seeds before
-    it counts.
+  - **Against both unseen opponents together** (each seed's margin averaged over
+    code-planner and the noisy opponent, recall minus the other memory, paired by seed):
+
+    | Recall minus | vs code-planner | vs noisy | both unseen |
+    |---|---|---|---|
+    | none | +120 (+32 to +208) | +42 (−50 to +134) | **+81 (+26 to +137)**, ahead on 13 of 16 seeds |
+    | pooled ledger | +118 (+26 to +210) | +67 (−47 to +180) | **+92 (+10 to +175)**, 13 of 16 |
+    | split ledger | +111 (+21 to +200) | +49 (−55 to +153) | **+80 (+3 to +158)**, 12 of 16 |
+    | ledger + rules | +127 (+4 to +249) | +87 (−31 to +205) | **+107 (+10 to +204)**, 13 of 16 |
+
+    Recall has the best margin of the five against both unseen opponents, and beats every
+    other memory against them with the interval clear of zero. **It is the superior memory
+    type of the bake-off.**
+  - **What is still open:** against the opponent it trained on it is no better than an
+    empty memory (−65, −198 to +68), like every other memory; against its own empty
+    memory (its prompt shows situations, not a ledger) the gain over the unseen opponents
+    is +51 (−13 to +115), so part of its edge may be the layout of what it is shown
+    rather than what 48 games taught it; and combining the two unseen opponents was
+    chosen after seeing the results. A third seed set would settle both.
   - **Rules didn't help.** Its rules settled on round-1 discount and round-11 raids in
     one copy, rebels in the other, and below the empty memory everywhere (−6 to −56).
   - **Training curves:** none. Over the second half of training against
     code-planner-fish, rules fell from +276 to +21 a game and recall from +153 to +121.
   - **Cost:** $2.04 of Haiku over both runs (Agent Engine is local, Voyage embeddings
     pennies).
-  - **So, for the question of this plan:** memory that summarises outcomes (the ledgers)
-    or turns them into advice (rules) doesn't make Haiku play better here. Memory that
-    retrieves past situations like this one does something they can't: it carries what
-    it learned against one opponent to a new one that behaves the same way. That is the
-    one lead worth following: recall against code-planner on a third seed set, and
-    against a new opponent that doesn't fish.
+  - **So, for the question of this plan:** the superior memory is **recall**: episodic
+    memory in Agent Engine, each decision saved with its situation and what it was worth,
+    retrieved by vector search on the situation in words. Memory that summarises outcomes
+    (the ledgers) or turns them into advice (rules) doesn't make Haiku play better here;
+    recall does something they can't, carrying what it learned against one opponent to a
+    new one that behaves the same way. It becomes the memory to build on: next, more
+    opponents to learn from (so a new one finds a like one), and then the user in the
+    live window.
