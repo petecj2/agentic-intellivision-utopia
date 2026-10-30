@@ -142,6 +142,22 @@ def mci(xs: list[float]) -> tuple[float, float, float]:
     return round(m, 1), round(m - 1.96 * se, 1), round(m + 1.96 * se, 1)
 
 
+def decision_notes(out: Path) -> dict[str, list[dict]]:
+    """Each model's decision notes from every game, found by the seat it played."""
+    notes: dict[str, list[dict]] = collections.defaultdict(list)
+    for g in results(out):
+        x = json.loads(Path(g["path"]).read_text())
+        side = seats(x)
+        for label in (g["a"], g["b"]):
+            notes[label] += [n for n in x["agent_notes"].get(side[label], []) if "chooser" in n]
+    return notes
+
+
+def latencies(ns: list[dict]) -> list[float]:
+    """Seconds each answered decision took (fallbacks left out)."""
+    return [n["latency"] for n in ns if "fallback" not in n and n.get("latency") is not None]
+
+
 def dataset_rows(out: Path) -> dict[str, list[dict]]:
     """The dashboard's three datasets: standings, head to head, and margins by seat and memory copy."""
     gs = results(out)
@@ -156,7 +172,10 @@ def dataset_rows(out: Path) -> dict[str, list[dict]]:
         m, lo, hi = mci(ms)
         return {"games": len(ms), "wins": sum(x > 0 for x in ms), "losses": sum(x < 0 for x in ms),
                 "draws": sum(x == 0 for x in ms), "margin": m, "low": lo, "high": hi}
-    standings = [{"model": a, **rec([p for p in persp if p["model"] == a])} for a in MODELS if any(p["model"] == a for p in persp)]
+    notes = decision_notes(out)
+    standings = [{"model": a, **rec([p for p in persp if p["model"] == a]),
+                  "latency_s": round(st.median(lat), 1) if (lat := latencies(notes.get(a, []))) else None}
+                 for a in MODELS if any(p["model"] == a for p in persp)]
     h2h = [{"model": a, "opponent": b, **rec(ps)} for a in MODELS for b in MODELS
            if a != b and (ps := [p for p in persp if p["model"] == a and p["opponent"] == b])]
     splits = []
@@ -196,15 +215,11 @@ def report(out: Path) -> None:
     rows = [json.loads(x) for x in man.read_text().splitlines() if x.strip()] if man.exists() else []
     # margin per seed for a over b (both seats, both copies), and each model's decision notes
     pair: dict[tuple[str, str], dict[int, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
-    notes: dict[str, list[dict]] = collections.defaultdict(list)
     for g in results(out):
         a, b, m = g["a"], g["b"], g["margin"]
         pair[(a, b)][g["seed"]].append(m)
         pair[(b, a)][g["seed"]].append(-m)
-        x = json.loads(Path(g["path"]).read_text())
-        side = seats(x)
-        for label in (a, b):
-            notes[label] += [n for n in x["agent_notes"].get(side[label], []) if "chooser" in n]
+    notes = decision_notes(out)
     labels = list(MODELS)
     lines = ["Model league: claude-strategy-memory-recall on four models, every seat reading Haiku's frozen "
              "48-game recall memory; 30 x 60 s, seeds 4000-4035 x both seats x 2 memory copies; margin of the row "
@@ -228,7 +243,7 @@ def report(out: Path) -> None:
         if not ns:
             continue
         used = [n for n in ns if "fallback" not in n]
-        lat = [n["latency"] for n in used if n.get("latency") is not None]
+        lat = latencies(ns)
         cost = sum(n.get("cost", 0) or 0 for n in ns)
         by: dict[int, collections.Counter] = collections.defaultdict(collections.Counter)
         for n in used:
