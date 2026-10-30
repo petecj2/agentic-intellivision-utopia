@@ -5,6 +5,8 @@
     haiku-memory-2-fa[]                               no memory (a summary of its last 4 rounds)
     haiku-memory-2-fa[conversation]@ollama:qwen3.6:35b-a3b    on a local model
     haiku-memory-2@claude:claude-sonnet-5-5           on another Claude model
+    claude-strategy-memory-recall@openrouter:liquid/lfm-2.5-24b-a2b   on a model through OpenRouter
+    claude-strategy-memory-recall@jev:typesafe/jev-1.13               on Jev (choice answers only)
 
 Switches (agents/haiku_memory2.py, SWITCHES) apply to the haiku-memory-2 agents. Each
 spec with switches or a local model keeps its own memory folder, named after the spec,
@@ -20,12 +22,13 @@ from pathlib import Path
 
 from ..config import PROJECT_ROOT
 
-SPEC = re.compile(r"^(?P<base>[a-z0-9-]+)(?:\[(?P<switches>[a-z,]*)\])?(?:@(?P<provider>ollama|claude):(?P<model>.+))?$")
+SPEC = re.compile(r"^(?P<base>[a-z0-9-]+)(?:\[(?P<switches>[a-z,]*)\])?(?:@(?P<provider>ollama|claude|openrouter|jev):(?P<model>.+))?$")
 
 
 def parse(spec: str) -> tuple[str, str | None, str | None] | None:
     """(base, switches text or None, model or None), or None if it isn't this form.
-    A local model is "ollama:<model>", another Claude model "claude:<model>"."""
+    A local model is "ollama:<model>", another Claude model "claude:<model>", a model on
+    OpenRouter "openrouter:<model>" and Jev "jev:<model>" (agents/openrouter.py)."""
     m = SPEC.match(spec)
     return (m["base"], m["switches"], m["model"] and f"{m['provider']}:{m['model']}") if m else None
 
@@ -56,6 +59,10 @@ def build(spec: str):
     provider, model = model.split(":", 1) if model else (None, None)
     if provider == "ollama":
         kwargs["client"] = OllamaClient(model)
+    elif provider in ("openrouter", "jev"):
+        from .openrouter import JevClient, OpenRouterClient
+
+        kwargs["client"] = (OpenRouterClient if provider == "openrouter" else JevClient)(model)
     if switches is not None:
         if not issubclass(cls, HaikuMemory2):
             raise ValueError(f"memory switches only apply to the haiku-memory-2 agents, not {base!r}")

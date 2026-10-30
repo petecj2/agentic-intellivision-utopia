@@ -47,7 +47,10 @@ ITEMS = ("housing", "crops", "fishing_boat", "factory", "school", "hospital", "f
 
 
 def call_cost(usage, model: str = MODEL) -> float:
-    """Dollars for one response's usage on ``model`` (a local model costs nothing)."""
+    """Dollars for one response's usage on ``model`` (a local model costs nothing; OpenRouter
+    reports its own cost, agents/openrouter.py)."""
+    if getattr(usage, "cost", None) is not None:
+        return float(usage.cost)
     price = PRICES.get(model)
     if price is None:
         return 0.0
