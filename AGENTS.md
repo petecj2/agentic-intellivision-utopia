@@ -848,6 +848,11 @@ similar past decisions in place of the ledger.** Code in `agents/memory_variants
   greedy (which doesn't fish) against code-planner (which doesn't either). Against the
   opponent it trained on, no memory beat an empty one. Rules was below the empty memory
   everywhere.
+- **On other models** (PLAN.md §12.1, the model league; 192 games): recall runs on any
+  model (`@ollama:`, `@openrouter:`, `@jev:`), and Haiku's frozen memory carries.
+  qwen3.6:35b-a3b, local, played it as well as Haiku (+11, −97 to +119) and had the best
+  margin of the four (+70 a game); Haiku beat Jev 1.13 by +133 and qwen beat LFM2.5-24B
+  by +119, both clear of zero.
 - **Weakness:** rules can say more than the ledger supports (it is told not to swing on
   one game); recall's similarity is over wording, which matched situations poorly for
   haiku-memory-3, and twelve records are a small sample of a noisy value.
@@ -1017,7 +1022,14 @@ folder. Switches and a local model combine:
 `haiku-memory-2-fa[conversation]@ollama:qwen3.6:35b-a3b` (`agents/specs.py`). Ollama
 is set to answer 4 requests at once (`launchctl setenv OLLAMA_NUM_PARALLEL 4`, then
 restart the Ollama app); that setting lasts until the Mac restarts. A decision takes 37–45 s on qwen3.6:35b-a3b and 81–89 s on qwen3:4b (M5 Max),
-so run them in lockstep.
+so run them in lockstep. Several games deciding at once queue on the GPU: in the model
+league qwen3.6's median wait was 279 s against 81 s of its own compute, and LFM2.5-24B's
+1,483 s against 152 s. A strategy note records Ollama's own time as `model_s`;
+`UTOPIA_OLLAMA_TIMEOUT` sets how long to wait (default 15 minutes).
+
+`@openrouter:<model>` plays a chat model on OpenRouter and `@jev:<model>` TypeSafe's
+Jev, a decision model that only answers a choice from an enum, so it serves the strategy
+agents only (`agents/openrouter.py`; both read `OPENROUTER_API_KEY`).
 
 ## 7. Adding an agent
 

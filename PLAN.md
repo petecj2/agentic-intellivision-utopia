@@ -1891,3 +1891,52 @@ Budget: about $9.50 of Anthropic credit left after step B2.
     new one that behaves the same way. It becomes the memory to build on: next, more
     opponents to learn from (so a new one finds a like one), and then the user in the
     live window.
+
+- **Model league (2026-10-31, 08:17; 20½ hours).** Does the same memory play as well on
+  another model? claude-strategy-memory-recall on four models, every seat reading a frozen
+  copy of Haiku's 48-game recall memory (two copies, `h1-ck48` and `h2-ck48`): Claude Haiku
+  5.5, qwen3.6:35b-a3b and Liquid's LFM2.5-24B-A2B (both local in Ollama; LFM's OpenRouter
+  endpoint couldn't cap its reasoning and returned mostly empty answers) and TypeSafe's Jev
+  1.13 (a decision model on OpenRouter that picks from the menu with probabilities and
+  writes no text). Round robin, 30 × 60 s: 6 pairs × 8 seeds (4000-4035) × both seats × 2
+  copies = 192 games. `tools/model_league.py report runs/league-20261030`; the dashboard is
+  https://claude.ai/artifact/N7t1fYSkyZhbL8rVLNwKRA.
+
+  | Row over column | Haiku 5.5 | qwen3.6 35B | LFM2.5 24B | Jev 1.13 |
+  |---|---|---|---|---|
+  | Haiku 5.5 | | −11 (−119 to +97) | −6 (−152 to +139) | **+133 (+3 to +263)** |
+  | qwen3.6 35B | +11 | | **+119 (+6 to +232)** | +80 (−84 to +244) |
+  | LFM2.5 24B | +6 | −119 | | +41 (−96 to +178) |
+  | Jev 1.13 | −133 | −80 | −41 | |
+
+  | Model | Margin a game (96 games) | Won | Median wait | Model's own time | Cost |
+  |---|---|---|---|---|---|
+  | qwen3.6 35B | **+70.0** | 52 | 279 s | 81 s | none (local) |
+  | Haiku 5.5 | +38.6 | 52 | 3.5 s | 3.5 s | $0.15 |
+  | LFM2.5 24B | −23.9 | 47 | 1,483 s | 152 s | none (local) |
+  | Jev 1.13 | −84.7 | 41 | 0.3 s | 0.3 s | $0.03 |
+
+  - **The memory carries to other models.** A local open-weights model reading Haiku's
+    memory plays as well as Haiku (+11, −97 to +119) and tops the league on margin. Haiku
+    and qwen also chose alike: the planner at round 1 (48 and 78 of 96), the PT raid at
+    rounds 11 and 21.
+  - **Two results are clear of zero:** Haiku over Jev (+133) and qwen over LFM (+119).
+    Jev, which takes the briefing as a state record and returns a choice with no
+    reasoning, finished last; it chose discount or house-first at round 1 in 95 of 96
+    decisions, where the memory mostly says planner. LFM leaned the same way (house-first
+    36, discount 29, planner 23).
+  - **Seats:** the left seat won 105 of 192; its edge, half the swing between the two
+    seats on the same pairing, seed and copy, is +49 (−28 to +126, 96 pairs). Not clear
+    of zero; the left seat was favoured in §7.8 too.
+  - **Memory copies:** copy 1 minus copy 2 for the first-named model is −120 (−279 to
+    +40, 96 pairs). Not clear of zero either; two copies of one 48-game training can
+    differ by that much in what they recall.
+  - **Latency:** the wait is mostly queueing: the two local models shared one GPU with up
+    to 4 games deciding at once. Ollama's own durations (`model_s` in each strategy note,
+    recorded from the Jev pairings on) give 81 s for qwen and 152 s for LFM against waits
+    of 279 s and 1,483 s. LFM reasons at length before it answers, and 3 of its 288
+    decisions passed the hour's limit and fell back to the code chooser (games kept).
+  - **So:** recall memory is not tied to the model that wrote it. A free local model
+    plays it as well as Haiku, about 20 times slower per decision; the two that lost
+    chose differently from what the memory mostly says (house-first and discount at
+    round 1).
