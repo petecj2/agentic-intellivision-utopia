@@ -39,6 +39,14 @@ uv run utopia-agent play --left greedy --right fisher    # one match
 uv run utopia-agent series code-planner-fish code-planner --seeds 10 --parallel 8
 ```
 
+## Credits
+
+Utopia's scoring rules come from Joe Zbiciak's disassembly of the cartridge, as
+summarised in [Utopia's Secrets Revealed](https://intellivisionrevolution.wordpress.com/2012/05/06/utopias-secrets-revealed/)
+(Intellivision Revolution, 2012). They are used here as rules and numbers only, and
+`game/economy.py` records where measurement against the running game corrected them.
+No disassembly or ROM content is included.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE). The game itself is not included.

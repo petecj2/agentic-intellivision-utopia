@@ -3,7 +3,7 @@ name = "agentic-utopia"
 version = "0.1.0"
 description = "Agents that play Intellivision Utopia head to head in MAME"
 authors = [
-    { name = "Pete Johnson", email = "374976+petecj2@users.noreply.github.com" }
+    { name = "Pete Johnson" }
 ]
 requires-python = ">=3.13"
 
