@@ -1,12 +1,20 @@
 """haiku-memory-3, offline: a fake Agent Engine memory stands in for the SDK."""
 
+import importlib.util
 import json
 from types import SimpleNamespace
+
+import pytest
 
 import agentic_utopia.agents.haiku_memory3 as hm3
 from agentic_utopia.agents.haiku_memory3 import HaikuMemory3
 
 from test_haiku_memory import Client, obs, play_three_rounds
+
+# These three exercise the Agent Engine SDK, which is an optional extra.
+needs_sdk = pytest.mark.skipif(
+    importlib.util.find_spec("agent_engine_sdk_memory") is None,
+    reason="needs the agentengine extra: uv run --extra agentengine pytest")
 
 hm3.INDEX_WAIT = 0
 
@@ -52,6 +60,7 @@ def agent(client, tmp_path, memory):
     return a
 
 
+@needs_sdk
 def test_turns_recorded_and_game_saved_to_agent_engine(tmp_path):
     m = FakeMemory()
     a = agent(Client(), tmp_path, m)
@@ -67,6 +76,7 @@ def test_turns_recorded_and_game_saved_to_agent_engine(tmp_path):
     assert (tmp_path / "rules.md").exists() and len((tmp_path / "contexts.jsonl").read_text().splitlines()) == 3
 
 
+@needs_sdk
 def test_the_next_game_is_shown_what_agent_engine_retrieves(tmp_path):
     m, c = FakeMemory(), Client()
     a = agent(c, tmp_path, m)
@@ -90,6 +100,7 @@ def test_plays_without_memory_when_agent_engine_is_down(tmp_path):
     assert (tmp_path / "games.jsonl").exists()
 
 
+@needs_sdk
 def test_3a_ends_the_game_with_a_result_turn(tmp_path):
     from agentic_utopia.agents.haiku_memory3 import HaikuMemory3a
 
