@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261030-114208-series-claude-strategy-memory-recall-vs-claude-strategy-memory-recall-ollama-qwen3.6-35b-a3b
+series       claude-strategy-memory-recall vs claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b: seeds 4000..4035, both seats, 30 x 60s, lockstep
+
+  seed 4005  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2085 - 2065 (R) claude-strategy-memory-recall
+  seed 4000  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 1097 - 1271 (R) claude-strategy-memory-recall
+  seed 4000  claude-strategy-memory-recall (L) 1182 - 1121 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4005  claude-strategy-memory-recall (L) 2085 - 2065 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4010  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 1855 - 2031 (R) claude-strategy-memory-recall
+  seed 4015  claude-strategy-memory-recall (L) 2186 - 2083 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4010  claude-strategy-memory-recall (L) 2388 - 2314 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4015  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2303 - 1843 (R) claude-strategy-memory-recall
+  seed 4020  claude-strategy-memory-recall (L) 2193 - 2134 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4025  claude-strategy-memory-recall (L) 1452 - 2053 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4020  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2540 - 1402 (R) claude-strategy-memory-recall
+  seed 4030  claude-strategy-memory-recall (L) 2240 - 1376 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4025  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2426 - 2239 (R) claude-strategy-memory-recall
+  seed 4030  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2297 - 1664 (R) claude-strategy-memory-recall
+  seed 4035  claude-strategy-memory-recall (L) 1756 - 1469 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4035  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 1184 - 1669 (R) claude-strategy-memory-recall
+
+claude-strategy-memory-recall vs claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall 10W 0D 6L   mean score 1854.1
+  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b 6W 0D 10L   mean score 1900.1
+  margin for claude-strategy-memory-recall: -46.0 per game (sd 477.4, ~95% interval -279.9 to +187.9)
+  seats: left won 12, right won 4, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261030-114208-series-claude-strategy-memory-recall-vs-claude-strategy-memory-recall-ollama-qwen3.6-35b-a3b/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261030-114208-series-claude-strategy-memory-recall-vs-claude-strategy-memory-recall-ollama-qwen3.6-35b-a3b/series.json

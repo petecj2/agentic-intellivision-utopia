@@ -1,0 +1,2 @@
+- v1 (2026-10-20 18:33, 555-476): First rules written from game 1 (a win with fishing every round). The rules keep what worked: fish every round, cheap crops, a second house by about round 6. They add a test of factories and rebels, which were never tried.
+- v2 (2026-10-20 18:34, 486-533): Added rebuying a lost boat and avoiding long idle saving streaks, since game 2 lost its boat early, never fished again and lost after saving rounds [fishing.boats_lost] [saving.round_margin].

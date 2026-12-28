@@ -1,0 +1,15 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261028-175446-series-claude-strategy-memory-rules-vs-greedy
+series       claude-strategy-memory-rules vs greedy: seeds 22010..22010, both seats, 30 x 60s, lockstep
+
+  seed 22010  claude-strategy-memory-rules (L)    0 - 0    (R) greedy              ERROR BridgeClosed: send failed: [Errno 32] Broken pipe
+  seed 22010              greedy (L) 1958 - 2332 (R) claude-strategy-memory-rules
+
+claude-strategy-memory-rules vs greedy: 2 games (1 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-rules 1W 0D 0L   mean score 2332.0
+  greedy             0W 0D 1L   mean score 1958.0
+  margin for claude-strategy-memory-rules: +374.0 per game (sd 0.0, ~95% interval +374.0 to +374.0)
+  seats: left won 0, right won 1, draws 0
+  1 games ended in an error; see their run directories
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261028-175446-series-claude-strategy-memory-rules-vs-greedy/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261028-175446-series-claude-strategy-memory-rules-vs-greedy/series.json

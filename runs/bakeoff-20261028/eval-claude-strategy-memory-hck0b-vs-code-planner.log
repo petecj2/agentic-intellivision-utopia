@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261028-204338-series-claude-strategy-memory-vs-code-planner
+series       claude-strategy-memory vs code-planner: seeds 4000..4035, both seats, 30 x 60s, lockstep
+
+  seed 4005        code-planner (L) 2246 - 2241 (R) claude-strategy-memory
+  seed 4005  claude-strategy-memory (L) 2341 - 2225 (R) code-planner      
+  seed 4000  claude-strategy-memory (L) 2332 - 2200 (R) code-planner      
+  seed 4000        code-planner (L) 2248 - 2398 (R) claude-strategy-memory
+  seed 4010  claude-strategy-memory (L) 2279 - 2314 (R) code-planner      
+  seed 4015  claude-strategy-memory (L) 2177 - 2258 (R) code-planner      
+  seed 4010        code-planner (L) 2251 - 2369 (R) claude-strategy-memory
+  seed 4015        code-planner (L) 2316 - 2218 (R) claude-strategy-memory
+  seed 4025        code-planner (L) 2214 - 2566 (R) claude-strategy-memory
+  seed 4020        code-planner (L) 2245 - 2334 (R) claude-strategy-memory
+  seed 4025  claude-strategy-memory (L) 2366 - 2180 (R) code-planner      
+  seed 4020  claude-strategy-memory (L) 2459 - 2000 (R) code-planner      
+  seed 4030  claude-strategy-memory (L) 2362 - 2157 (R) code-planner      
+  seed 4035        code-planner (L) 1968 - 2255 (R) claude-strategy-memory
+  seed 4035  claude-strategy-memory (L) 2271 - 2225 (R) code-planner      
+  seed 4030        code-planner (L) 2229 - 2299 (R) claude-strategy-memory
+
+claude-strategy-memory vs code-planner: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory 12W 0D 4L   mean score 2329.2
+  code-planner       4W 0D 12L   mean score 2204.8
+  margin for claude-strategy-memory: +124.4 per game (sd 151.8, ~95% interval +50.1 to +198.8)
+  seats: left won 8, right won 8, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261028-204338-series-claude-strategy-memory-vs-code-planner/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261028-204338-series-claude-strategy-memory-vs-code-planner/series.json

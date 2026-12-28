@@ -1,0 +1,14 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261028-150023-series-claude-strategy-memory-recall-vs-code-planner-fish-2
+series       claude-strategy-memory-recall vs code-planner-fish: seeds 21000..21000, both seats, 30 x 60s, lockstep
+
+  seed 21000  claude-strategy-memory-recall (L) 1908 - 1625 (R) code-planner-fish 
+  seed 21000   code-planner-fish (L) 2135 - 2437 (R) claude-strategy-memory-recall
+
+claude-strategy-memory-recall vs code-planner-fish: 2 games (1 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall 2W 0D 0L   mean score 2172.5
+  code-planner-fish  0W 0D 2L   mean score 1880.0
+  margin for claude-strategy-memory-recall: +292.5 per game (sd 13.4, ~95% interval +273.9 to +311.1)
+  seats: left won 1, right won 1, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261028-150023-series-claude-strategy-memory-recall-vs-code-planner-fish-2/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261028-150023-series-claude-strategy-memory-recall-vs-code-planner-fish-2/series.json

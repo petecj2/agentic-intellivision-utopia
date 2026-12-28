@@ -1,0 +1,16 @@
+- [r1 discount: 42 games, mean +356; left 329.1, right 380.6] Default opener in both seats. Last game vs greedy in right seat it was +385, consistent with right-seat strength. Left seat vs greedy was -154 once (noisy), so keep but don't assume dominance there. Right seat vs code-planner-fish once lost -271; watch it.
+- [r1 planner: 3 games, mean +21; left 21] Weak; avoid, especially vs wary.
+- [r1 schools: 2 games, mean +166, right only] Untested; avoid vs wary in right seat.
+- [r1 house-first: 1 game, +31] Drop unless new evidence.
+- [r11 pt-raid: 30 games, mean +317; left 274.6, right 348.9] Default in right seat vs wary and heavy fishers. Guess-level vs greedy since greedy fishes 0 rounds, so PT boats have no targets.
+- [r11 rebels: 14 games, mean +292; left 272.5, right 318] Strong overall. Last right-seat game vs greedy it was +305. Left seat vs greedy once -180; left seat vs wary thin (-37 once). Right seat vs code-planner-fish once -216; do not assume it works vs fishers.
+- [r11 schools: 3 games, mean +263; left 371.5, right 47] Consider in left seat only if rebels and pt-raid falter.
+- [r11 planner: 1 game, mean -524] Do not use.
+- [r21 rebels-3+pt-raid: 37 games, mean +176; left 134.1, right 212.2] Default in right seat vs wary and fishers; weak in left seat. Last right-seat game vs greedy only +66, so vs greedy it is guess-level.
+- [r21 rebels-3: 8 games, mean +174; left 168.4, right 211] Usable in left seat; left seat vs greedy once -88, so guess-level there.
+- [r21 rebels-5: 3 games, mean +193; right 193.3] Lost -46 vs fisher once; retest before adopting.
+- [r21 pt-raid alone, planner: never tried] Sample one at a time, left seat vs code-planner-fish.
+- [opponent code-planner-fish: 16 games, mean margin +328; 0 PT boats] Heavy fisher; keep PT pressure.
+- [opponent code-planner-fish-wary: 16 games, mean margin +39] Avoid overcommitting early; repeat right-seat discount, pt-raid, rebels-3+pt-raid line.
+- [opponent greedy: 16 games, mean margin +595; fished 0 rounds] Strongest by margin; right seat with discount then rebels then rebels-3+pt-raid won +385 once. Left seat: try discount then pt-raid at round 11 as an untested alternative (guess).
+- [Calibration] Round-1 forecast vs final still not supplied; lower forecasts if they run high. Single games swing by hundreds; untested arms are guesses.

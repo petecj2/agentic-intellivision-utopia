@@ -1,0 +1,62 @@
+Step G: frozen checkpoints, 8 seeds x both seats each, 30 x 60 s; margin seat-paired by seed, pooled over copies; trained on code-planner-fish, code-planner-fish-wary, greedy in turn
+
+against code-planner-fish-wary:
+  claude-strategy-memory-rules ck0   copies 2    +66.4 (-21.2 to +153.9)  won 17/32   r1 planner 32; r11 planner 17, pt-raid 9; r21 rebels-3+pt-raid 17, rebels-3 7
+  claude-strategy-memory-rules ck12  copies 2    -84.8 (-219.7 to +50.0)  won 11/32   r1 discount 16, planner 16; r11 pt-raid 16, rebels 14; r21 rebels-3+pt-raid 16, planner 16
+  claude-strategy-memory-rules ck24  copies 2    +44.4 (-137.0 to +225.9)  won 19/32   r1 discount 16, planner 16; r11 pt-raid 16, rebels 16; r21 rebels-3+pt-raid 16, planner 16
+  claude-strategy-memory-rules ck48  copies 4     +3.8 (-48.2 to +55.7)  won 30/64   r1 discount 32, planner 32; r11 pt-raid 32, rebels 32; r21 planner 32, rebels-3+pt-raid 19
+  claude-strategy-memory-recall ck0   copies 2    +26.4 (-63.5 to +116.2)  won 15/32   r1 planner 32; r11 pt-raid 18, planner 12; r21 rebels-3+pt-raid 14, rebels-3 7
+  claude-strategy-memory-recall ck12  copies 2    -73.5 (-177.6 to +30.6)  won 7/32   r1 planner 24, house-first 8; r11 pt-raid 18, planner 13; r21 pt-raid 25, rebels-3+pt-raid 7
+  claude-strategy-memory-recall ck24  copies 2    -25.0 (-151.3 to +101.4)  won 15/32   r1 planner 32; r11 pt-raid 16, planner 16; r21 rebels-3+pt-raid 20, pt-raid 12
+  claude-strategy-memory-recall ck48  copies 4     -5.5 (-117.5 to +106.5)  won 31/64   r1 planner 64; r11 planner 35, pt-raid 19; r21 rebels-3+pt-raid 28, pt-raid 19
+
+against code-planner (never trained on):
+  claude-strategy-memory-rules ck0   copies 2   +156.2 (+57.8 to +254.5)  won 25/32   r1 planner 32; r11 planner 26, rebels 5; r21 rebels-3 22, rebels-5 7
+  claude-strategy-memory-rules ck48  copies 4   +120.4 (+30.0 to +210.8)  won 47/64   r1 discount 32, planner 32; r11 rebels 36, pt-raid 28; r21 planner 32, rebels-3 21
+  claude-strategy-memory-recall ck0   copies 2   +154.6 (+54.2 to +255.1)  won 25/32   r1 planner 32; r11 planner 22, schools 9; r21 rebels-3 20, rebels-5 11
+  claude-strategy-memory-recall ck48  copies 4   +246.9 (+163.5 to +330.2)  won 53/64   r1 planner 64; r11 planner 63, schools 1; r21 rebels-3 58, rebels-5 5
+
+against code-planner-fish-noisy (never trained on):
+  claude-strategy-memory-rules ck0   copies 2   +141.6 (+64.3 to +219.0)  won 21/32   r1 planner 32; r11 pt-raid 17, planner 12; r21 rebels-3+pt-raid 15, planner 7
+  claude-strategy-memory-rules ck48  copies 4    +86.9 (+14.7 to +159.2)  won 40/64   r1 discount 32, planner 32; r11 pt-raid 32, rebels 32; r21 planner 32, rebels-3 16
+  claude-strategy-memory-recall ck0   copies 2   +164.5 (+72.8 to +256.1)  won 21/32   r1 planner 32; r11 pt-raid 19, planner 10; r21 rebels-3+pt-raid 15, rebels-3 8
+  claude-strategy-memory-recall ck48  copies 4   +173.9 (+68.8 to +279.0)  won 41/64   r1 planner 64; r11 pt-raid 39, planner 25; r21 pt-raid 26, rebels-3+pt-raid 23
+
+training games, mean margin by opponent and half of training:
+  claude-strategy-memory-rules vs code-planner-fish        first half  +275.5 (16 games)   second half   +20.6 (16 games)
+  claude-strategy-memory-rules vs code-planner-fish-wary   first half   +11.4 (16 games)   second half   +54.9 (16 games)
+  claude-strategy-memory-rules vs greedy                   first half  +618.4 (15 games)   second half  +486.2 (16 games)
+  claude-strategy-memory-recall vs code-planner-fish        first half  +152.6 (15 games)   second half  +121.1 (16 games)
+  claude-strategy-memory-recall vs code-planner-fish-wary   first half   +13.9 (16 games)   second half   +36.1 (16 games)
+  claude-strategy-memory-recall vs greedy                   first half  +373.8 (16 games)   second half  +483.1 (16 games)
+
+Memory bake-off: the same Haiku strategist, different memory; frozen checkpoints, 30 x 60 s, margin per seed (both seats, copies pooled), 95% interval over seeds; differences paired by seed
+
+against code-planner-fish-wary:
+  none (empty memory)        +52.8 (-44.0 to +149.6)  (16 seeds)
+  pooled ledger              +30.8 (-35.1 to +96.6)  (16 seeds)   vs none   -22.0 (-154.0 to +110.0) ahead 8/16
+  split ledger               +23.0 (-38.7 to +84.8)  (16 seeds)   vs none   -29.8 (-151.8 to +92.3) ahead 7/16   vs pooled    -7.7 (-103.9 to +88.4) ahead 7/16
+  ledger + rules              +3.8 (-48.2 to +55.7)  (16 seeds)   vs none   -49.1 (-155.2 to +57.1) ahead 7/16   vs pooled   -27.0 (-107.6 to +53.5) ahead 7/16
+  recall (Agent Engine)       -5.5 (-117.5 to +106.5)  (16 seeds)   vs none   -58.3 (-191.6 to +74.9) ahead 7/16   vs pooled   -36.3 (-170.2 to +97.6) ahead 6/16
+
+against code-planner (never trained on):
+  none (empty memory)       +126.7 (+59.4 to +194.0)  (16 seeds)
+  pooled ledger             +128.9 (+45.2 to +212.6)  (16 seeds)   vs none    +2.2 (-109.2 to +113.6) ahead 9/16
+  split ledger              +135.9 (+70.6 to +201.2)  (16 seeds)   vs none    +9.2 (-90.1 to +108.5) ahead 9/16   vs pooled    +7.0 (-74.2 to +88.2) ahead 9/16
+  ledger + rules            +120.4 (+30.0 to +210.8)  (16 seeds)   vs none    -6.3 (-123.9 to +111.3) ahead 9/16   vs pooled    -8.5 (-145.4 to +128.4) ahead 12/16
+  recall (Agent Engine)     +246.9 (+163.5 to +330.2)  (16 seeds)   vs none  +120.1 (+32.0 to +208.2) ahead 11/16   vs pooled  +118.0 (+25.9 to +210.0) ahead 10/16
+
+against code-planner-fish-noisy (never trained on):
+  none (empty memory)       +131.9 (+61.3 to +202.5)  (16 seeds)
+  pooled ledger             +107.4 (+33.5 to +181.3)  (16 seeds)   vs none   -24.5 (-104.6 to +55.5) ahead 6/16
+  split ledger              +124.9 (+28.6 to +221.1)  (16 seeds)   vs none    -7.0 (-114.0 to +99.9) ahead 8/16   vs pooled   +17.5 (-91.4 to +126.4) ahead 8/16
+  ledger + rules             +86.9 (+14.7 to +159.2)  (16 seeds)   vs none   -45.0 (-136.6 to +46.6) ahead 8/16   vs pooled   -20.5 (-109.7 to +68.7) ahead 7/16
+  recall (Agent Engine)     +173.9 (+68.8 to +279.0)  (16 seeds)   vs none   +42.0 (-49.6 to +133.7) ahead 7/16   vs pooled   +66.5 (-47.2 to +180.3) ahead 10/16
+
+the curve against code-planner-fish-wary (first seed set), by checkpoint:
+  pooled ledger            ck0 +76  ck12 -40  ck24 -64  ck48 -20
+  split ledger             ck0 +41  ck12 -14  ck24 +4  ck48 +39
+  ledger + rules           ck0 +56  ck12 -85  ck24 +44  ck48 -18
+  recall (Agent Engine)    ck0 -21  ck12 -74  ck24 -25  ck48 -75
+
+Haiku cost so far (every arm, both runs): $2.04

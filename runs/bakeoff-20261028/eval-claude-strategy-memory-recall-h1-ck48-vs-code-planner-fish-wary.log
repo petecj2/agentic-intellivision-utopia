@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261029-232755-series-claude-strategy-memory-recall-vs-code-planner-fish-wary
+series       claude-strategy-memory-recall vs code-planner-fish-wary: seeds 4000..4035, both seats, 30 x 60s, lockstep
+
+  seed 4000  claude-strategy-memory-recall (L) 2076 - 2255 (R) code-planner-fish-wary
+  seed 4000  code-planner-fish-wary (L) 2242 - 2284 (R) claude-strategy-memory-recall
+  seed 4010  claude-strategy-memory-recall (L) 2245 - 1365 (R) code-planner-fish-wary
+  seed 4005  claude-strategy-memory-recall (L) 2572 - 2319 (R) code-planner-fish-wary
+  seed 4010  code-planner-fish-wary (L) 2437 - 2230 (R) claude-strategy-memory-recall
+  seed 4005  code-planner-fish-wary (L) 2492 - 2546 (R) claude-strategy-memory-recall
+  seed 4015  code-planner-fish-wary (L) 2498 - 2110 (R) claude-strategy-memory-recall
+  seed 4015  claude-strategy-memory-recall (L) 2455 - 2484 (R) code-planner-fish-wary
+  seed 4020  claude-strategy-memory-recall (L) 2446 - 2489 (R) code-planner-fish-wary
+  seed 4020  code-planner-fish-wary (L) 2269 - 2567 (R) claude-strategy-memory-recall
+  seed 4025  claude-strategy-memory-recall (L) 1135 - 2387 (R) code-planner-fish-wary
+  seed 4035  claude-strategy-memory-recall (L) 2086 - 2284 (R) code-planner-fish-wary
+  seed 4030  claude-strategy-memory-recall (L) 2377 - 2428 (R) code-planner-fish-wary
+  seed 4030  code-planner-fish-wary (L) 2355 - 2409 (R) claude-strategy-memory-recall
+  seed 4025  code-planner-fish-wary (L) 2531 - 2416 (R) claude-strategy-memory-recall
+  seed 4035  code-planner-fish-wary (L) 2135 - 2205 (R) claude-strategy-memory-recall
+
+claude-strategy-memory-recall vs code-planner-fish-wary: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall 7W 0D 9L   mean score 2259.9
+  code-planner-fish-wary 9W 0D 7L   mean score 2310.6
+  margin for claude-strategy-memory-recall: -50.7 per game (sd 428.1, ~95% interval -260.5 to +159.1)
+  seats: left won 5, right won 11, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261029-232755-series-claude-strategy-memory-recall-vs-code-planner-fish-wary/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261029-232755-series-claude-strategy-memory-recall-vs-code-planner-fish-wary/series.json

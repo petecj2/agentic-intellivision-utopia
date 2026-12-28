@@ -1,0 +1,14 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261029-030743-series-claude-strategy-memory-rules-vs-greedy
+series       claude-strategy-memory-rules vs greedy: seeds 21070..21070, both seats, 30 x 60s, lockstep
+
+  seed 21070  claude-strategy-memory-rules (L) 2465 - 2088 (R) greedy            
+  seed 21070              greedy (L) 1450 - 2409 (R) claude-strategy-memory-rules
+
+claude-strategy-memory-rules vs greedy: 2 games (1 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-rules 2W 0D 0L   mean score 2437.0
+  greedy             0W 0D 2L   mean score 1769.0
+  margin for claude-strategy-memory-rules: +668.0 per game (sd 411.5, ~95% interval +97.6 to +1238.4)
+  seats: left won 1, right won 1, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261029-030743-series-claude-strategy-memory-rules-vs-greedy/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261029-030743-series-claude-strategy-memory-rules-vs-greedy/series.json

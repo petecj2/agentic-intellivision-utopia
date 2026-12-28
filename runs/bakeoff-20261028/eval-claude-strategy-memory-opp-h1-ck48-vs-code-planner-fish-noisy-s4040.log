@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261029-070941-series-claude-strategy-memory-opp-vs-code-planner-fish-noisy
+series       claude-strategy-memory-opp vs code-planner-fish-noisy: seeds 4040..4075, both seats, 30 x 60s, lockstep
+
+  seed 4045  code-planner-fish-noisy (L) 2056 - 2350 (R) claude-strategy-memory-opp
+  seed 4040  claude-strategy-memory-opp (L) 2305 - 2402 (R) code-planner-fish-noisy
+  seed 4045  claude-strategy-memory-opp (L) 2236 - 2409 (R) code-planner-fish-noisy
+  seed 4050  claude-strategy-memory-opp (L) 2047 - 2078 (R) code-planner-fish-noisy
+  seed 4055  claude-strategy-memory-opp (L) 2009 - 2401 (R) code-planner-fish-noisy
+  seed 4050  code-planner-fish-noisy (L) 2310 - 2438 (R) claude-strategy-memory-opp
+  seed 4040  code-planner-fish-noisy (L) 1981 - 2475 (R) claude-strategy-memory-opp
+  seed 4060  code-planner-fish-noisy (L) 2071 - 2310 (R) claude-strategy-memory-opp
+  seed 4065  claude-strategy-memory-opp (L) 2444 - 1717 (R) code-planner-fish-noisy
+  seed 4055  code-planner-fish-noisy (L) 2457 - 1451 (R) claude-strategy-memory-opp
+  seed 4065  code-planner-fish-noisy (L) 2304 - 1907 (R) claude-strategy-memory-opp
+  seed 4060  claude-strategy-memory-opp (L) 2392 - 1817 (R) code-planner-fish-noisy
+  seed 4070  code-planner-fish-noisy (L) 2258 - 2119 (R) claude-strategy-memory-opp
+  seed 4075  claude-strategy-memory-opp (L) 2332 - 1984 (R) code-planner-fish-noisy
+  seed 4070  claude-strategy-memory-opp (L) 2452 - 2283 (R) code-planner-fish-noisy
+  seed 4075  code-planner-fish-noisy (L) 2250 - 2389 (R) claude-strategy-memory-opp
+
+claude-strategy-memory-opp vs code-planner-fish-noisy: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-opp 9W 0D 7L   mean score 2228.5
+  code-planner-fish-noisy 7W 0D 9L   mean score 2173.6
+  margin for claude-strategy-memory-opp: +54.9 per game (sd 429.5, ~95% interval -155.6 to +265.3)
+  seats: left won 7, right won 9, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261029-070941-series-claude-strategy-memory-opp-vs-code-planner-fish-noisy/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261029-070941-series-claude-strategy-memory-opp-vs-code-planner-fish-noisy/series.json

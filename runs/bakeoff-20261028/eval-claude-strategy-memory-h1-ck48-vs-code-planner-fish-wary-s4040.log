@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261028-174642-series-claude-strategy-memory-vs-code-planner-fish-wary
+series       claude-strategy-memory vs code-planner-fish-wary: seeds 4040..4075, both seats, 30 x 60s, lockstep
+
+  seed 4045  code-planner-fish-wary (L) 1980 - 2364 (R) claude-strategy-memory
+  seed 4040  claude-strategy-memory (L) 1987 - 2283 (R) code-planner-fish-wary
+  seed 4040  code-planner-fish-wary (L) 2305 - 2506 (R) claude-strategy-memory
+  seed 4045  claude-strategy-memory (L) 2274 - 2442 (R) code-planner-fish-wary
+  seed 4050  claude-strategy-memory (L) 1901 - 1883 (R) code-planner-fish-wary
+  seed 4050  code-planner-fish-wary (L) 2174 - 2595 (R) claude-strategy-memory
+  seed 4060  claude-strategy-memory (L) 2104 - 2146 (R) code-planner-fish-wary
+  seed 4060  code-planner-fish-wary (L) 2055 - 2162 (R) claude-strategy-memory
+  seed 4055  claude-strategy-memory (L) 2593 - 2429 (R) code-planner-fish-wary
+  seed 4065  code-planner-fish-wary (L) 2427 - 2236 (R) claude-strategy-memory
+  seed 4065  claude-strategy-memory (L) 2590 - 1678 (R) code-planner-fish-wary
+  seed 4055  code-planner-fish-wary (L) 2581 - 2014 (R) claude-strategy-memory
+  seed 4075  claude-strategy-memory (L) 2133 - 1921 (R) code-planner-fish-wary
+  seed 4070  claude-strategy-memory (L) 2300 - 2362 (R) code-planner-fish-wary
+  seed 4070  code-planner-fish-wary (L) 2460 - 2502 (R) claude-strategy-memory
+  seed 4075  code-planner-fish-wary (L) 2360 - 2283 (R) claude-strategy-memory
+
+claude-strategy-memory vs code-planner-fish-wary: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory 9W 0D 7L   mean score 2284.0
+  code-planner-fish-wary 7W 0D 9L   mean score 2217.9
+  margin for claude-strategy-memory: +66.1 per game (sd 336.4, ~95% interval -98.7 to +231.0)
+  seats: left won 7, right won 9, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261028-174642-series-claude-strategy-memory-vs-code-planner-fish-wary/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261028-174642-series-claude-strategy-memory-vs-code-planner-fish-wary/series.json

@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261030-005802-series-claude-strategy-memory-recall-vs-code-planner-fish-noisy
+series       claude-strategy-memory-recall vs code-planner-fish-noisy: seeds 4040..4075, both seats, 30 x 60s, lockstep
+
+  seed 4040  claude-strategy-memory-recall (L) 2403 - 2125 (R) code-planner-fish-noisy
+  seed 4045  claude-strategy-memory-recall (L) 2282 - 2373 (R) code-planner-fish-noisy
+  seed 4045  code-planner-fish-noisy (L) 1601 - 2444 (R) claude-strategy-memory-recall
+  seed 4040  code-planner-fish-noisy (L) 1884 - 2418 (R) claude-strategy-memory-recall
+  seed 4050  claude-strategy-memory-recall (L) 2130 - 2351 (R) code-planner-fish-noisy
+  seed 4050  code-planner-fish-noisy (L) 2346 - 2458 (R) claude-strategy-memory-recall
+  seed 4060  claude-strategy-memory-recall (L) 2373 - 2209 (R) code-planner-fish-noisy
+  seed 4055  code-planner-fish-noisy (L) 2525 - 2254 (R) claude-strategy-memory-recall
+  seed 4060  code-planner-fish-noisy (L) 2369 - 2404 (R) claude-strategy-memory-recall
+  seed 4065  code-planner-fish-noisy (L) 2336 - 2004 (R) claude-strategy-memory-recall
+  seed 4065  claude-strategy-memory-recall (L) 2316 - 1639 (R) code-planner-fish-noisy
+  seed 4055  claude-strategy-memory-recall (L) 2648 - 2502 (R) code-planner-fish-noisy
+  seed 4070  code-planner-fish-noisy (L) 2394 - 2180 (R) claude-strategy-memory-recall
+  seed 4075  code-planner-fish-noisy (L) 2016 - 2083 (R) claude-strategy-memory-recall
+  seed 4075  claude-strategy-memory-recall (L) 2411 - 2211 (R) code-planner-fish-noisy
+  seed 4070  claude-strategy-memory-recall (L) 2511 - 2492 (R) code-planner-fish-noisy
+
+claude-strategy-memory-recall vs code-planner-fish-noisy: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall 11W 0D 5L   mean score 2332.4
+  code-planner-fish-noisy 5W 0D 11L   mean score 2210.8
+  margin for claude-strategy-memory-recall: +121.6 per game (sd 335.5, ~95% interval -42.8 to +286.0)
+  seats: left won 9, right won 7, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261030-005802-series-claude-strategy-memory-recall-vs-code-planner-fish-noisy/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261030-005802-series-claude-strategy-memory-recall-vs-code-planner-fish-noisy/series.json

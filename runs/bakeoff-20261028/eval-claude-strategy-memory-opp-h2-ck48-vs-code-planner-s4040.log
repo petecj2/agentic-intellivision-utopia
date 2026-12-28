@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261029-022931-series-claude-strategy-memory-opp-vs-code-planner
+series       claude-strategy-memory-opp vs code-planner: seeds 4040..4075, both seats, 30 x 60s, lockstep
+
+  seed 4040        code-planner (L) 2241 - 2302 (R) claude-strategy-memory-opp
+  seed 4045  claude-strategy-memory-opp (L) 2320 - 2223 (R) code-planner      
+  seed 4040  claude-strategy-memory-opp (L) 2313 - 2235 (R) code-planner      
+  seed 4045        code-planner (L) 2127 - 2461 (R) claude-strategy-memory-opp
+  seed 4050  claude-strategy-memory-opp (L) 2502 - 2165 (R) code-planner      
+  seed 4050        code-planner (L) 2268 - 1820 (R) claude-strategy-memory-opp
+  seed 4055  claude-strategy-memory-opp (L) 2551 - 2094 (R) code-planner      
+  seed 4055        code-planner (L) 2199 - 2461 (R) claude-strategy-memory-opp
+  seed 4060  claude-strategy-memory-opp (L) 2336 - 2181 (R) code-planner      
+  seed 4060        code-planner (L) 2242 - 2195 (R) claude-strategy-memory-opp
+  seed 4065  claude-strategy-memory-opp (L) 2318 - 2229 (R) code-planner      
+  seed 4065        code-planner (L) 2227 - 2555 (R) claude-strategy-memory-opp
+  seed 4075  claude-strategy-memory-opp (L) 2221 - 1886 (R) code-planner      
+  seed 4070        code-planner (L) 2145 - 2533 (R) claude-strategy-memory-opp
+  seed 4070  claude-strategy-memory-opp (L) 2363 - 2242 (R) code-planner      
+  seed 4075        code-planner (L) 2228 - 2411 (R) claude-strategy-memory-opp
+
+claude-strategy-memory-opp vs code-planner: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-opp 14W 0D 2L   mean score 2353.9
+  code-planner       2W 0D 14L   mean score 2183.2
+  margin for claude-strategy-memory-opp: +170.6 per game (sd 217.5, ~95% interval +64.1 to +277.2)
+  seats: left won 10, right won 6, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261029-022931-series-claude-strategy-memory-opp-vs-code-planner/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261029-022931-series-claude-strategy-memory-opp-vs-code-planner/series.json

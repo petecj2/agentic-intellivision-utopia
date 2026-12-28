@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261029-141741-series-claude-strategy-memory-recall-vs-code-planner
+series       claude-strategy-memory-recall vs code-planner: seeds 4040..4075, both seats, 30 x 60s, lockstep
+
+  seed 4040        code-planner (L) 2204 - 2112 (R) claude-strategy-memory-recall
+  seed 4045  claude-strategy-memory-recall (L) 2493 - 2182 (R) code-planner      
+  seed 4045        code-planner (L) 1500 - 2467 (R) claude-strategy-memory-recall
+  seed 4040  claude-strategy-memory-recall (L) 2476 - 2195 (R) code-planner      
+  seed 4050        code-planner (L) 2252 - 1800 (R) claude-strategy-memory-recall
+  seed 4050  claude-strategy-memory-recall (L) 2406 - 2168 (R) code-planner      
+  seed 4060        code-planner (L) 2207 - 2314 (R) claude-strategy-memory-recall
+  seed 4055  claude-strategy-memory-recall (L) 2332 - 2237 (R) code-planner      
+  seed 4060  claude-strategy-memory-recall (L) 2399 - 2234 (R) code-planner      
+  seed 4055        code-planner (L) 2301 - 1895 (R) claude-strategy-memory-recall
+  seed 4065  claude-strategy-memory-recall (L) 2281 - 2278 (R) code-planner      
+  seed 4065        code-planner (L) 2258 - 2414 (R) claude-strategy-memory-recall
+  seed 4070  claude-strategy-memory-recall (L) 2331 - 2296 (R) code-planner      
+  seed 4070        code-planner (L) 2225 - 2558 (R) claude-strategy-memory-recall
+  seed 4075  claude-strategy-memory-recall (L) 2358 - 2172 (R) code-planner      
+  seed 4075        code-planner (L) 2071 - 2519 (R) claude-strategy-memory-recall
+
+claude-strategy-memory-recall vs code-planner: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall 13W 0D 3L   mean score 2322.2
+  code-planner       3W 0D 13L   mean score 2173.8
+  margin for claude-strategy-memory-recall: +148.4 per game (sd 327.8, ~95% interval -12.2 to +309.1)
+  seats: left won 11, right won 5, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261029-141741-series-claude-strategy-memory-recall-vs-code-planner/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261029-141741-series-claude-strategy-memory-recall-vs-code-planner/series.json

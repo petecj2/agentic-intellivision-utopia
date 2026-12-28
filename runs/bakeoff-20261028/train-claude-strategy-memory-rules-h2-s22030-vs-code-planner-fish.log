@@ -1,0 +1,14 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261028-231317-series-claude-strategy-memory-rules-vs-code-planner-fish
+series       claude-strategy-memory-rules vs code-planner-fish: seeds 22030..22030, both seats, 30 x 60s, lockstep
+
+  seed 22030  claude-strategy-memory-rules (L) 2324 - 1935 (R) code-planner-fish 
+  seed 22030   code-planner-fish (L) 2278 - 2138 (R) claude-strategy-memory-rules
+
+claude-strategy-memory-rules vs code-planner-fish: 2 games (1 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-rules 1W 0D 1L   mean score 2231.0
+  code-planner-fish  1W 0D 1L   mean score 2106.5
+  margin for claude-strategy-memory-rules: +124.5 per game (sd 374.1, ~95% interval -393.9 to +642.9)
+  seats: left won 2, right won 0, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261028-231317-series-claude-strategy-memory-rules-vs-code-planner-fish/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261028-231317-series-claude-strategy-memory-rules-vs-code-planner-fish/series.json

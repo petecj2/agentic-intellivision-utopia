@@ -1,0 +1,30 @@
+Memory bake-off: the same Haiku strategist, different memory; frozen checkpoints, 30 x 60 s, margin per seed (both seats, copies pooled), 95% interval over seeds; differences paired by seed
+
+against code-planner-fish-wary:
+  none (empty memory)        +59.8 (-32.1 to +151.7)  (16 seeds)
+  pooled ledger              +35.6 (-32.2 to +103.5)  (16 seeds)   vs none   -24.2 (-154.6 to +106.3) ahead 8/16
+  split ledger               +23.0 (-38.7 to +84.8)  (16 seeds)   vs none   -36.8 (-154.5 to +81.0) ahead 7/16   vs pooled   -12.6 (-111.6 to +86.4) ahead 7/16
+  ledger + rules              +3.8 (-48.2 to +55.7)  (16 seeds)   vs none   -56.1 (-158.3 to +46.2) ahead 7/16   vs pooled   -31.9 (-113.6 to +49.9) ahead 7/16
+  recall (Agent Engine)       -5.5 (-117.5 to +106.5)  (16 seeds)   vs none   -65.3 (-198.2 to +67.5) ahead 6/16   vs pooled   -41.2 (-175.5 to +93.2) ahead 6/16
+
+against code-planner (never trained on):
+  none (empty memory)       +126.7 (+59.4 to +194.0)  (16 seeds)
+  pooled ledger             +128.9 (+45.2 to +212.6)  (16 seeds)   vs none    +2.2 (-109.2 to +113.6) ahead 9/16
+  split ledger              +135.9 (+70.6 to +201.2)  (16 seeds)   vs none    +9.2 (-90.1 to +108.5) ahead 9/16   vs pooled    +7.0 (-74.2 to +88.2) ahead 9/16
+  ledger + rules            +120.4 (+30.0 to +210.8)  (16 seeds)   vs none    -6.3 (-123.9 to +111.3) ahead 9/16   vs pooled    -8.5 (-145.4 to +128.4) ahead 12/16
+  recall (Agent Engine)     +246.9 (+163.5 to +330.2)  (16 seeds)   vs none  +120.1 (+32.0 to +208.2) ahead 11/16   vs pooled  +118.0 (+25.9 to +210.0) ahead 10/16
+
+against code-planner-fish-noisy (never trained on):
+  none (empty memory)       +131.9 (+61.3 to +202.5)  (16 seeds)
+  pooled ledger             +107.4 (+33.5 to +181.3)  (16 seeds)   vs none   -24.5 (-104.6 to +55.5) ahead 6/16
+  split ledger              +124.9 (+28.6 to +221.1)  (16 seeds)   vs none    -7.0 (-114.0 to +99.9) ahead 8/16   vs pooled   +17.5 (-91.4 to +126.4) ahead 8/16
+  ledger + rules             +86.9 (+14.7 to +159.2)  (16 seeds)   vs none   -45.0 (-136.6 to +46.6) ahead 8/16   vs pooled   -20.5 (-109.7 to +68.7) ahead 7/16
+  recall (Agent Engine)     +173.9 (+68.8 to +279.0)  (16 seeds)   vs none   +42.0 (-49.6 to +133.7) ahead 7/16   vs pooled   +66.5 (-47.2 to +180.3) ahead 10/16
+
+the curve against code-planner-fish-wary (first seed set), by checkpoint:
+  pooled ledger            ck0 +76  ck12 -40  ck24 -64  ck48 -20
+  split ledger             ck0 +41  ck12 -14  ck24 +4  ck48 +39
+  ledger + rules           ck0 +56  ck12 -85  ck24 +44  ck48 -18
+  recall (Agent Engine)    ck0 -21  ck12 -74  ck24 -25  ck48 -75
+
+Haiku cost so far (every arm, both runs): $2.04

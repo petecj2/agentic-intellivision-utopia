@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261030-015554-series-claude-strategy-memory-rules-vs-code-planner
+series       claude-strategy-memory-rules vs code-planner: seeds 4000..4035, both seats, 30 x 60s, lockstep
+
+  seed 4000        code-planner (L) 2164 - 2052 (R) claude-strategy-memory-rules
+  seed 4000  claude-strategy-memory-rules (L) 2327 - 2264 (R) code-planner      
+  seed 4005  claude-strategy-memory-rules (L) 2592 - 2245 (R) code-planner      
+  seed 4005        code-planner (L) 2268 - 2441 (R) claude-strategy-memory-rules
+  seed 4010  claude-strategy-memory-rules (L) 2346 - 2247 (R) code-planner      
+  seed 4015        code-planner (L) 2265 - 2160 (R) claude-strategy-memory-rules
+  seed 4015  claude-strategy-memory-rules (L) 2364 - 2277 (R) code-planner      
+  seed 4010        code-planner (L) 2286 - 2402 (R) claude-strategy-memory-rules
+  seed 4020  claude-strategy-memory-rules (L) 2406 - 2271 (R) code-planner      
+  seed 4020        code-planner (L) 2330 - 2222 (R) claude-strategy-memory-rules
+  seed 4025  claude-strategy-memory-rules (L) 2451 - 2250 (R) code-planner      
+  seed 4030  claude-strategy-memory-rules (L) 2381 - 2175 (R) code-planner      
+  seed 4025        code-planner (L) 2254 - 2575 (R) claude-strategy-memory-rules
+  seed 4030        code-planner (L) 2329 - 2390 (R) claude-strategy-memory-rules
+  seed 4035  claude-strategy-memory-rules (L) 2408 - 2309 (R) code-planner      
+  seed 4035        code-planner (L) 2241 - 2551 (R) claude-strategy-memory-rules
+
+claude-strategy-memory-rules vs code-planner: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-rules 13W 0D 3L   mean score 2379.2
+  code-planner       3W 0D 13L   mean score 2260.9
+  margin for claude-strategy-memory-rules: +118.3 per game (sd 143.8, ~95% interval +47.9 to +188.8)
+  seats: left won 11, right won 5, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261030-015554-series-claude-strategy-memory-rules-vs-code-planner/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261030-015554-series-claude-strategy-memory-rules-vs-code-planner/series.json

@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261031-023006-series-claude-strategy-memory-recall-ollama-qwen3.6-35b-a3b-vs-claude-strategy-memory-recall-jev-typesafe-jev-1.13
+series       claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b vs claude-strategy-memory-recall@jev:typesafe/jev-1.13: seeds 4000..4035, both seats, 30 x 60s, lockstep
+
+  seed 4000  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2132 - 1444 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4005  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2162 - 2261 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4005  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 2075 - 2432 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4000  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 2205 - 2347 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4010  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 1631 - 1853 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4015  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 1082 - 1947 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4010  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2255 - 2320 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4020  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 1740 - 1496 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4020  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 1285 - 2111 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4025  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2364 - 1804 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4015  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 2199 - 2387 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4025  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 2097 - 1741 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4030  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 1355 - 2293 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+  seed 4030  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 2063 - 1988 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4035  claude-strategy-memory-recall@jev:typesafe/jev-1.13 (L) 2009 - 1779 (R) claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b
+  seed 4035  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b (L) 2389 - 1308 (R) claude-strategy-memory-recall@jev:typesafe/jev-1.13
+
+claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b vs claude-strategy-memory-recall@jev:typesafe/jev-1.13: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b 9W 0D 7L   mean score 2007.3
+  claude-strategy-memory-recall@jev:typesafe/jev-1.13 7W 0D 9L   mean score 1902.3
+  margin for claude-strategy-memory-recall@ollama:qwen3.6:35b-a3b: +105.0 per game (sd 552.6, ~95% interval -165.8 to +375.8)
+  seats: left won 7, right won 9, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261031-023006-series-claude-strategy-memory-recall-ollama-qwen3.6-35b-a3b-vs-claude-strategy-memory-recall-jev-typesafe-jev-1.13/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261031-023006-series-claude-strategy-memory-recall-ollama-qwen3.6-35b-a3b-vs-claude-strategy-memory-recall-jev-typesafe-jev-1.13/series.json

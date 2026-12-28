@@ -1,0 +1,66 @@
+{
+ "record.overall": {
+  "value": "won 2, lost 6; mean margin -104.5",
+  "evidence": "8 games"
+ },
+ "record.left_seat": {
+  "value": "won 2 of 4; mean margin +49.5",
+  "evidence": "4 games"
+ },
+ "record.right_seat": {
+  "value": "won 0 of 4; mean margin -258.5",
+  "evidence": "4 games"
+ },
+ "fishing.per_round": {
+  "value": "10.4 gold a round fished (range 0 to 26); worth about 8.7 GDP points at census 1,000",
+  "evidence": "207 rounds"
+ },
+ "fishing.round_1": {
+  "value": "10.2 gold in round 1 vs 10.4 in later rounds",
+  "evidence": "8 + 199 rounds"
+ },
+ "fishing.per_10_seconds": {
+  "value": "2.1 gold per 10 seconds out",
+  "evidence": "207 rounds"
+ },
+ "fishing.boats_lost": {
+  "value": "a boat lost in 7 of 8 games (20 boats)",
+  "evidence": "8 games"
+ },
+ "crops.deaths_per_round": {
+  "value": "0.8 crops die per round (of 1.6 held)",
+  "evidence": "189 rounds"
+ },
+ "housing.second_house_by_round_6": {
+  "value": "second house bought by round 6: won 0 of 0 (mean +0.0); later or never: won 2 of 8 (mean -104.5)",
+  "evidence": "8 games"
+ },
+ "saving.round_margin": {
+  "value": "rounds saving (nothing bought, 25+ gold): mean round margin vs opponent +1.5; rounds buying: -3.8",
+  "evidence": "23 + 215 rounds"
+ },
+ "saving.next_round": {
+  "value": "after a saving round, your next round scored +0.8 more",
+  "evidence": "23 rounds"
+ },
+ "planner.departures": {
+  "value": "games departing from the planner in under 8 rounds: mean margin -160.0; 8 or more: -86.0",
+  "evidence": "2 + 6 games"
+ },
+ "schools.two_thirds": {
+  "value": "schools two-thirds of the way through a game: under 6: won 0 of 3 (mean margin -286.0); 6 or more: won 2 of 5 (mean margin +4.4)",
+  "evidence": "8 games"
+ },
+ "census.two_thirds": {
+  "value": "census two-thirds of the way through a game: under 1,437: won 1 of 4 (mean margin -125.5); 1,437 or more: won 1 of 4 (mean margin -83.5)",
+  "evidence": "8 games"
+ },
+ "rebels.sent": {
+  "value": "rebels sent in 6 of 8 games (mean margin -8.2)",
+  "evidence": "8 games"
+ },
+ "endgame.final_round": {
+  "value": "mean final-round margin vs opponent +1.5",
+  "evidence": "8 games"
+ }
+}

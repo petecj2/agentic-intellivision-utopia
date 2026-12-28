@@ -1,0 +1,8 @@
+- [r1 discount: 8 games, mean +365; left 266, right 425] Default round-1 arm, strong in both seats; this game +661 right vs greedy. Vs code-planner-fish-wary it has been weaker (prior wary game -48 right), so consider planner as a hedge there (untested at r1 right). [r1 planner: 2 games, +372, left] safe fallback. [r1 schools: 1 game, +412, right] worth one more right-seat test vs code-planner-fish. [r1 house-first: 1 game, +31] weakest; drop unless evidence changes.
+- [r11 pt-raid: 11 games, mean +302; left 191, right 395] Keep as default, especially vs greedy (+565 this game) and code-planner-fish. Vs wary it was negative recently (-35 right), so test schools (1 game, +456, left) in left seat vs wary before recommitting. Planner and rebels at r11 are untested guesses.
+- [r21 rebels-3+pt-raid: 11 games, mean +185; left 144, right 220] Still best tested round-21 arm; this game +312 vs greedy. Margin is thin against wary (+9 right). [r21 rebels-3: 1 game, +126] thin. Rebels-5, pt-raid alone, planner are untested guesses; sample one at a time, do not drop tested arms on single results.
+- [opponent code-planner-fish: 4 games, mean margin +301; 0 PT boats; fished ~13 rounds] Heavy fisher; keep PT pressure to counter it.
+- [opponent code-planner-fish-wary: 4 games, mean margin +82; fished 10-13 rounds] Our margin is thin; avoid overcommitting early and do not rely on pt-raid as the sole plan.
+- [opponent greedy: 4 games, mean margin +644; fished 0 rounds] Fishing arms matter little; discount and pt-raid plans work well; keep rebels-3+pt-raid late.
+- Calibration: round-1 forecast vs final not supplied; lower forecasts if they run high.
+- Untested arms are guesses only; single games swing by hundreds.

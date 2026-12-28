@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261028-224802-series-claude-strategy-memory-vs-code-planner
+series       claude-strategy-memory vs code-planner: seeds 4040..4075, both seats, 30 x 60s, lockstep
+
+  seed 4040  claude-strategy-memory (L) 2522 - 2112 (R) code-planner      
+  seed 4045        code-planner (L) 2202 - 2467 (R) claude-strategy-memory
+  seed 4040        code-planner (L) 2065 - 2543 (R) claude-strategy-memory
+  seed 4045  claude-strategy-memory (L) 2522 - 2124 (R) code-planner      
+  seed 4050  claude-strategy-memory (L) 2448 - 2031 (R) code-planner      
+  seed 4055        code-planner (L) 2276 - 2172 (R) claude-strategy-memory
+  seed 4050        code-planner (L) 2236 - 1988 (R) claude-strategy-memory
+  seed 4055  claude-strategy-memory (L) 2468 - 2295 (R) code-planner      
+  seed 4060  claude-strategy-memory (L) 2526 - 2229 (R) code-planner      
+  seed 4060        code-planner (L) 1444 - 2476 (R) claude-strategy-memory
+  seed 4065  claude-strategy-memory (L) 2439 - 2050 (R) code-planner      
+  seed 4065        code-planner (L) 2235 - 2533 (R) claude-strategy-memory
+  seed 4070  claude-strategy-memory (L) 2324 - 2088 (R) code-planner      
+  seed 4070        code-planner (L) 2240 - 2448 (R) claude-strategy-memory
+  seed 4075  claude-strategy-memory (L) 2200 - 1932 (R) code-planner      
+  seed 4075        code-planner (L) 2242 - 2425 (R) claude-strategy-memory
+
+claude-strategy-memory vs code-planner: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory 14W 0D 2L   mean score 2406.3
+  code-planner       2W 0D 14L   mean score 2112.6
+  margin for claude-strategy-memory: +293.8 per game (sd 273.1, ~95% interval +160.0 to +427.5)
+  seats: left won 10, right won 6, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261028-224802-series-claude-strategy-memory-vs-code-planner/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261028-224802-series-claude-strategy-memory-vs-code-planner/series.json

@@ -1,0 +1,28 @@
+series dir   /Users/user/agentic-intellivision-utopia/runs/20261030-114208-series-claude-strategy-memory-recall-vs-claude-strategy-memory-recall-ollama-hf.co-LiquidAI-LFM2.5-24B-A2B-GGUF-Q8_0
+series       claude-strategy-memory-recall vs claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0: seeds 4000..4035, both seats, 30 x 60s, lockstep
+
+  seed 4000  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L)  988 - 1839 (R) claude-strategy-memory-recall
+  seed 4005  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 1888 - 2035 (R) claude-strategy-memory-recall
+  seed 4005  claude-strategy-memory-recall (L) 2196 - 2025 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4000  claude-strategy-memory-recall (L) 2351 - 1328 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4010  claude-strategy-memory-recall (L) 2354 - 2290 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4010  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 1776 - 2122 (R) claude-strategy-memory-recall
+  seed 4015  claude-strategy-memory-recall (L) 2101 - 1852 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4015  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 2372 - 1957 (R) claude-strategy-memory-recall
+  seed 4020  claude-strategy-memory-recall (L) 2216 - 2367 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4020  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 2392 - 1514 (R) claude-strategy-memory-recall
+  seed 4025  claude-strategy-memory-recall (L) 1452 - 2053 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4025  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 1974 - 1900 (R) claude-strategy-memory-recall
+  seed 4030  claude-strategy-memory-recall (L) 1541 - 2320 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4030  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 2331 - 1967 (R) claude-strategy-memory-recall
+  seed 4035  claude-strategy-memory-recall (L) 1628 - 1609 (R) claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0
+  seed 4035  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 (L) 1182 - 2221 (R) claude-strategy-memory-recall
+
+claude-strategy-memory-recall vs claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0: 16 games (8 seeds x both seats), 30 x 60s, lockstep
+  claude-strategy-memory-recall 9W 0D 7L   mean score 1962.1
+  claude-strategy-memory-recall@ollama:hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q8_0 7W 0D 9L   mean score 1921.7
+  margin for claude-strategy-memory-recall: +40.4 per game (sd 585.0, ~95% interval -246.2 to +327.1)
+  seats: left won 9, right won 7, draws 0
+
+report       /Users/user/agentic-intellivision-utopia/runs/20261030-114208-series-claude-strategy-memory-recall-vs-claude-strategy-memory-recall-ollama-hf.co-LiquidAI-LFM2.5-24B-A2B-GGUF-Q8_0/report.txt
+data         /Users/user/agentic-intellivision-utopia/runs/20261030-114208-series-claude-strategy-memory-recall-vs-claude-strategy-memory-recall-ollama-hf.co-LiquidAI-LFM2.5-24B-A2B-GGUF-Q8_0/series.json
